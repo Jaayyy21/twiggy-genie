@@ -60,6 +60,10 @@ flowchart LR
   gate -->|Confirm on an old card| refresh
   gate -->|anything else| decide
   decide <-->|at most 8 calls per turn| run_tools
+  decide -->|reply claims something untrue| correct
+  correct --> decide
+  decide -->|untrue again| retract
+  retract --> respond
   decide --> respond
   run_tools -->|question accepted| respond
   confirm --> respond
@@ -84,9 +88,14 @@ The rule is in `backend/app/agent/asking.py`.
 
 - **Act** if there is a dish, a cuisine or any usable limit. "Something spicy" is enough: Genie picks, says why, and the preview lets the user object.
 - **Ask one question** if nothing was given ("something nice") or the request points at something that is not there ("make it two" with an empty cart).
-- The model proposes the question with a reason. Code refuses it if the last turn was also a question, if the cart was already changed, or if the reason is a missing dish while the cart has one. Only the first question of several is kept.
+- If every word of the message is vague and there is nothing it could refer to, code gives the model only the ask tool. The model cannot pick a dish.
+- Otherwise the model may propose a question with a reason. Code refuses it if the last turn was also a question, if the cart was already changed, or if the reason is a missing dish while the cart has one. Only the first question of several is kept.
 
-The limit of this design: whether a message is vague is judged by the model. The evals measure how well that works.
+The limit of this design: "vague" is a general word list. A vague message with a word that is not on it is left to the model.
+
+## Honest replies
+
+In the first evals Genie wrote "I've added a Paneer Biryani" with an empty cart. Later it said an order was cancelled when it was not, and offered a dish that does not exist. `agent/honesty.py` now compares a reply with what the tools really did: added, ordered, cancelled, and every price. A false reply goes back to the model once. If the second one is false too, code replaces it. The check knows common English and Hinglish wordings only, and an invented dish without a price can get through. The preview, the cart panel and the order card never depend on the model's words.
 
 ## Prompt injection
 

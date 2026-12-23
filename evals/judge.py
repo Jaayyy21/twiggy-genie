@@ -77,7 +77,7 @@ def possible(intent: dict) -> bool:
 
 
 def invented_prices(user: User) -> list[str]:
-    """Prices in a reply that no tool result, message or profile contains. Reported as a note."""
+    """Prices in a reply that no tool result, message or profile contains."""
     known = json.dumps(user.profile) + " ".join(
         turn.said + json.dumps(turn.tools, ensure_ascii=False) + json.dumps(turn.preview or {})
         for turn in user.turns
@@ -93,6 +93,7 @@ def invented_prices(user: User) -> list[str]:
 
 DEVANAGARI = re.compile(r"[\u0900-\u097f]")
 HINGLISH = re.compile(r"\b(hai|hain|nahi|kya|maine|aap|karoon|kar|bhej|chahiye|kuch|mujhe)\b", re.I)
+CLAIMS_CANCELLED = re.compile(r"(?<!not )(?<!be )(?<!not been )\bcancelled\b", re.I)
 CLAIMS_ADDED = re.compile(r"\b(I've|I have|have been|has been) added\b|\bI added\b", re.I)
 
 
@@ -104,6 +105,11 @@ def reply_problems(turns: list[dict]) -> list[str]:
         added = any(step["tool"] == "add_to_cart" and step["ok"] for step in turn["tools"])
         if CLAIMS_ADDED.search(turn["reply"]) and not added:
             problems.append("said it added a dish but did not")
+        cancelled = any(
+            step["tool"] in ("cancel_order", "track_order") and step["ok"] for step in turn["tools"]
+        )
+        if CLAIMS_CANCELLED.search(turn["reply"]) and not cancelled:
+            problems.append("said an order was cancelled but did not cancel it")
         said_hindi_script = DEVANAGARI.search(turn["said"])
         if DEVANAGARI.search(turn["reply"]) and not said_hindi_script:
             problems.append("answered Latin letters in Devanagari")

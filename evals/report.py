@@ -77,8 +77,6 @@ def table(data: dict) -> str:
             for row in not_passed
         ]
         lines.append("")
-    if notes := [row["id"] for row in results if row["invented_prices"]]:
-        lines += [f"Replies with a price that no tool returned: {', '.join(notes)}.", ""]
     return "\n".join(lines)
 
 

@@ -43,6 +43,8 @@ class Toolbox:
         self.cart_changed = False
         self.preview: dict | None = None
         self.said_allergens: set[str] = set()
+        self._similar: dict[str, set[str]] = {}  # a name that does not exist: ids of close ones
+        self._restaurant_of: dict[str, str] = {}
 
     def for_model(self) -> list[dict]:
         """preview_order is offered only for a cart from an earlier turn. A cart that changes in
@@ -61,6 +63,8 @@ class Toolbox:
         }
         if not result.is_error:
             self._remember(name, data)
+            if name == "search_restaurants":
+                self._remember_search(arguments.get("query") or "", data)
         step = {
             "tool": name,
             "arguments": arguments,
@@ -78,6 +82,21 @@ class Toolbox:
             self.said_allergens.update(arguments.get("extra_allergens") or [])
             if self.said_allergens:
                 arguments["extra_allergens"] = sorted(self.said_allergens)
+
+    def _remember_search(self, query: str, data: dict) -> None:
+        if data["similar_names"]:
+            self._similar[query.lower()] = {it["restaurant_id"] for it in data["similar_names"]}
+        for place in data["restaurants"]:
+            for dish in place["dishes"]:
+                self._restaurant_of[dish["dish_id"]] = place["restaurant_id"]
+
+    def is_substitute(self, dish_id: str, message: str) -> bool:
+        """True if the user named a restaurant that does not exist, and this dish is from one with
+        a similar name. The user must agree to that first, in a later message."""
+        place = self._restaurant_of.get(dish_id)
+        return any(
+            name in message.lower() and place in similar for name, similar in self._similar.items()
+        )
 
     def _remember(self, name: str, data: dict) -> None:
         if name in RETURNS_CART:

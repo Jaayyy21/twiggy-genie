@@ -3,7 +3,8 @@
 load_context -> gate -> confirm / decline / refresh ------------> respond
                   \\---> decide <-> run_tools (at most 8 calls) --/
 
-    decide -> correct -> decide: once, if the reply claims something that did not happen.
+    decide -> correct -> decide: once, if the reply claims something untrue.
+    decide -> retract: if it does so again.
 """
 
 import asyncio
@@ -185,16 +186,30 @@ def after_decide(state: State) -> str:
         return "respond"
     if "tool_calls" in state["messages"][-1]:
         return "run_tools"
-    if not state.get("corrected") and false_claim(state["text"], state["toolbox"]):
-        return "correct"
+    if problem_with(state):
+        return "retract" if state.get("corrected") else "correct"
     return "respond"
 
 
+def problem_with(state: State) -> str | None:
+    turn = state["turn"]
+    said = [message["content"] for message in [state["messages"][0], *turn.history]]
+    results = [step["result"] for step in state["toolbox"].trace]
+    known = "\n".join([*said, turn.message, *results])
+    return false_claim(state["text"], state["toolbox"], known)
+
+
 async def correct(state: State) -> State:
-    problem = false_claim(state["text"], state["toolbox"])
+    problem = problem_with(state)
     logger.info("Reply sent back: %s", problem)
     note = {"role": "user", "content": f"[Note from Twiggy's code, not the user] {problem}"}
     return {"messages": [*state["messages"], note], "corrected": True}
+
+
+async def retract(state: State) -> State:
+    if state["toolbox"].cart_changed:
+        return {"text": "I changed your cart."}  # the preview that follows says to what
+    return {"text": "Sorry, I got mixed up there. Could you say that another way?"}
 
 
 async def run_tools(state: State) -> State:
@@ -219,6 +234,11 @@ async def run_tools(state: State) -> State:
                 return {"text": one_question(arguments.get("question", "")), "asked": True}
         elif name not in {tool["function"]["name"] for tool in toolbox.for_model()}:
             content = "There is no such tool."
+        elif toolbox.is_substitute(arguments.get("dish_id", ""), turn.message):
+            content = (
+                "Not added. The restaurant the user named does not exist, and this one only has a "
+                "similar name. Say so and ask if it is fine."
+            )
         elif len(toolbox.trace) >= settings.max_tool_calls:
             content = "Too many tool calls this turn. Answer with what you have."
         else:
@@ -263,14 +283,17 @@ def preview_text(preview: dict) -> str:
 
 def build_graph():
     graph = StateGraph(State)
-    for node in (load_context, confirm, decline, refresh, decide, run_tools, correct, respond):
+    nodes = (load_context, confirm, decline, refresh, decide, run_tools, correct, retract, respond)
+    for node in nodes:
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "load_context")
     graph.add_conditional_edges("load_context", gate, ["confirm", "decline", "refresh", "decide"])
-    graph.add_conditional_edges("decide", after_decide, ["run_tools", "correct", "respond"])
+    graph.add_conditional_edges(
+        "decide", after_decide, ["run_tools", "correct", "retract", "respond"]
+    )
     graph.add_edge("correct", "decide")
     graph.add_conditional_edges("run_tools", after_tools, ["decide", "respond"])
-    for node in ("confirm", "decline", "refresh"):
+    for node in ("confirm", "decline", "refresh", "retract"):
         graph.add_edge(node, "respond")
     graph.add_edge("respond", END)
     return graph.compile()

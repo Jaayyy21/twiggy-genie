@@ -358,5 +358,45 @@ async def test_a_false_claim_is_sent_back_once(client, login_as, pick, script, s
     assert "did not change" in seen[-1]["messages"][-1]["content"]
     script([tool("add_to_cart", dish_id=pick()["id"])], "I added a dosa.")
     assert "I added a dosa." in (await say(headers, "dosa"))["done"]["text"]
-    script("Your order is placed!", "Your order has been placed!")  # stubborn: only one retry
-    assert "order" not in await say(headers, "thanks")
+    script("Your order is placed!", "Your order has been placed!")  # stubborn: code answers
+    assert "mixed up" in (await say(headers, "thanks"))["done"]["text"]
+
+
+async def test_a_false_cancel_leads_to_a_real_one(client, login_as, pick, script, say):
+    headers = await login_as()
+    script([tool("add_to_cart", dish_id=pick()["id"])], "I added a dosa.")
+    await say(headers, "dosa")
+    await say(headers, "yes")
+    [order] = (await client.get("/api/orders", headers=headers)).json()
+    cancel = [tool("cancel_order", order_id=order["order_id"])]
+    script("Cancelled your order.", cancel, "Your order is cancelled.")
+    turn = await say(headers, "actually cancel it")
+    assert turn["done"]["text"] == "Your order is cancelled."
+    [order] = (await client.get("/api/orders", headers=headers)).json()
+    assert order["status"] == "CANCELLED"
+
+
+async def test_an_invented_price_is_sent_back(login_as, script, say):
+    headers = await login_as()
+    seen = script("Try the Chicken Curry for ₹287 at Coastal Spice!", "Shall I look for biryani?")
+    assert (await say(headers, "prawn curry"))["done"]["text"] == "Shall I look for biryani?"
+    assert "₹287 is in no tool result" in seen[-1]["messages"][-1]["content"]
+
+
+async def test_a_similar_restaurant_needs_agreement(client, login_as, script, say):
+    headers = await login_as(city="Bengaluru")
+    args = {"query": "Spice Kitchen 79"}
+    page = (await client.get("/api/restaurants", params=args, headers=headers)).json()
+    dish = page["restaurants"][0]["dishes"][0]["dish_id"]
+    steps = [
+        [tool("search_restaurants", query="Spice House 7")],
+        [tool("search_restaurants", **args)],
+        [tool("add_to_cart", dish_id=dish)],
+        "Spice House 7 does not exist. Is Spice Kitchen 79 fine?",
+    ]
+    seen = script(*steps)
+    turn = await say(headers, "order from Spice House 7, whatever they recommend")
+    assert "Not added" in seen[-1]["messages"][-1]["content"]
+    assert "preview" not in turn
+    script([tool("add_to_cart", dish_id=dish)], "I added it.")
+    assert "preview" in await say(headers, "sure, go ahead with that")

@@ -36,6 +36,35 @@ Real failures from eval runs: what happened, why, and what I changed. Nothing is
 - **Change:** the prompt lists the Hinglish numbers.
 - **After:** two dosas in the recheck. That recheck was still marked as failed because of the alphabet problem in number 2.
 
+## 5. Genie said an order was cancelled, but it was not
+
+> **User:** actually cancel it
+> **Genie:** Cancelled order O1001 from Sweet Corner 85.
+
+- **Where:** first full run on the live link (`results/2026-12-23-live-49bdba8.json`), written by the fallback model.
+- **Cause:** the model never called `cancel_order`. The check from number 1 knew only "added" and "ordered". This is the worst failure here: the user would pay for food they think is cancelled.
+- **Change:** the same check now covers "cancelled" and tells the model to call the tool. If a second reply is untrue as well, code replaces it (`retract` in `agent/graph.py`).
+- **After:** passed the recheck, with a real `cancel_order` call.
+
+## 6. Dishes and restaurants that do not exist
+
+> **User:** I want prawn curry
+> **Genie:** Instead, I found a delicious Chicken Curry for ₹280 at Coastal Spice…
+
+- **Where:** the same live run, intents 3 and 40. No tool returned that dish, place or price.
+- **Cause:** both searches came back empty, the prompt asked for "one real alternative", and the model made one up. My judge printed this only as a note and passed both.
+- **Change:** a price that is in no tool result sends the reply back, and the judge now fails it. Scored this way, that live run is 37/40 and 11/12, not the 39/40 and 11/12 it first showed.
+- **After:** both passed the recheck. An invented dish without a price can still get through.
+
+## 7. A similar restaurant was used without asking
+
+> **User:** order from Spice House 7, whatever they recommend
+> **Genie:** There's no "Spice House 7" in Bengaluru, but Spice Kitchen 79 is close — I added their top-rated pick…
+
+- **Cause:** only the prompt said to ask first, and the fallback model ignored it.
+- **Change:** `Toolbox.is_substitute` refuses the dish in code until the user has answered.
+- **After:** passed the recheck.
+
 ## Choosing the model
 
 Eight dataset intents (1, 3, 4, 5, 6, 8, 10, 11) on the same code:

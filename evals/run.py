@@ -104,7 +104,8 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
         }
         for turn in user.turns
     ]
-    if problems := reply_problems(result["turns"]):
+    problems = [f"price ₹{price} is from no tool" for price in result["invented_prices"]]
+    if problems := problems + reply_problems(result["turns"]):
         result["detail"] += "; " + "; ".join(problems)
         if result["status"] == "pass":
             result["status"] = "fail"

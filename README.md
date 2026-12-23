@@ -28,7 +28,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 All 40 dataset intents and 12 of my own multi-turn conversations run end to end against the live agent. Results are judged from the cart, the orders and the dataset. Reply text is used only to see whether Genie asked a question. There is no LLM judge.
 
 <!-- evals:start -->
-Not run yet.
+The final run on the current version is still to come. The first full live run, on commit `49bdba8`, passed 37 of 40 dataset intents and 11 of my 12 conversations, scored with the stricter judge that came out of it.
 <!-- evals:end -->
 
 ```sh

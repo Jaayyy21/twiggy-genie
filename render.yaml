@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - backend/**
+        - data/**
+        - render.yaml
+    envVars:
+      - key: DATABASE_URL
+        sync: false

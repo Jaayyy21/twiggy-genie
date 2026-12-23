@@ -4,6 +4,11 @@ Order food from any AI assistant over MCP, or from Twiggy's own chat. Built for 
 
 **Status:** Phase 0 (skeleton). The commerce API, MCP server and agent are not built yet.
 
+## Live
+
+- Web: https://twiggy-genie-azure.vercel.app
+- API: https://twiggy-genie-api-d0x6.onrender.com ([health check](https://twiggy-genie-api-d0x6.onrender.com/health/db))
+
 ## Layout
 
 - `backend/`: FastAPI, SQLAlchemy, Alembic. Will hold the REST API, `/mcp` and the agent.

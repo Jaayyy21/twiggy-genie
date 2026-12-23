@@ -18,6 +18,7 @@ export type Restaurant = {
   city: string;
   rating: number;
   is_open: boolean;
+  in_your_city: boolean;
   open_hours: string;
 };
 

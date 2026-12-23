@@ -35,6 +35,7 @@ export function Menu({ id }: { id: string }) {
       <h1 className="font-display text-3xl font-bold">{place.name}</h1>
       <p>
         {place.cuisine} in {place.city}, rated {place.rating}. Hours {place.open_hours}.{" "}
+        {!place.in_your_city && <strong>It does not deliver to your city. </strong>}
         {!place.is_open && <strong className="text-chilli">Closed now.</strong>}
       </p>
       {/* Written by the restaurant and untrusted. React shows it as plain text, never as HTML. */}
@@ -56,7 +57,7 @@ export function Menu({ id }: { id: string }) {
                   }`}
               </span>
             </span>
-            {dish.allowed && place.is_open && (
+            {dish.allowed && place.is_open && place.in_your_city && (
               <button className="button-quiet" onClick={() => add(dish)}>
                 Add
               </button>

@@ -8,6 +8,7 @@ import { CartPanel } from "../ui/cart-panel";
 import { OrderCard } from "../ui/order-card";
 import { PreviewCard } from "../ui/preview-card";
 import { ToolTrace } from "../ui/tool-trace";
+import { MicButton, speak } from "../ui/voice";
 
 type Message = {
   role: "user" | "assistant";
@@ -18,11 +19,20 @@ type Message = {
   failed?: boolean;
 };
 
-const IDEAS = [
-  "Something spicy under ₹300 in 30 minutes",
-  "A light Jain lunch",
-  "Kuch meetha khilao, ₹150 ke andar",
-];
+/** Suggestions that suit the time of day in India. */
+function ideas(): string[] {
+  const now = new Date().toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit" });
+  const hour = Number(now);
+  const meal =
+    hour >= 5 && hour < 11
+      ? "A South Indian breakfast"
+      : hour >= 11 && hour < 16
+        ? "A light lunch"
+        : hour >= 16 && hour < 19
+          ? "An evening snack, chaat maybe"
+          : "Dinner under ₹350";
+  return [meal, "Something spicy under ₹300 in 30 minutes", "Kuch meetha khilao", "My usual"];
+}
 
 export function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -77,7 +87,7 @@ export function Chat() {
     }
   }
 
-  async function send(text: string, confirmId?: string) {
+  async function send(text: string, { confirmId, spoken }: { confirmId?: string; spoken?: boolean } = {}) {
     if (busy || !text.trim()) return;
     setBusy(true);
     setProblem("");
@@ -89,7 +99,10 @@ export function Chat() {
     ]);
     try {
       const body = { message: text, session_id: getChatId(), confirm_id: confirmId };
-      for await (const event of events<ChatEvent>("/api/chat", { body })) handle(event);
+      for await (const event of events<ChatEvent>("/api/chat", { body })) {
+        handle(event);
+        if (spoken && event.type === "done") speak(event.text); // spoken to, so speak back
+      }
     } catch (error) {
       editLast((message) => ({ ...message, text: errorText(error), failed: true }));
     }
@@ -130,7 +143,7 @@ export function Chat() {
             <div className="py-8">
               <h1 className="font-display text-3xl font-bold">What do you feel like eating?</h1>
               <div className="mt-4 flex flex-wrap gap-2">
-                {IDEAS.map((idea) => (
+                {ideas().map((idea) => (
                   <button key={idea} className="button-quiet" onClick={() => send(idea)}>
                     {idea}
                   </button>
@@ -166,7 +179,7 @@ export function Chat() {
                   <PreviewCard
                     preview={message.preview}
                     active={last && !busy}
-                    onConfirm={() => send("Confirm", message.preview!.confirmation_id)}
+                    onConfirm={() => send("Confirm", { confirmId: message.preview!.confirmation_id })}
                     onEdit={() => input.current?.focus()}
                   />
                 )}
@@ -202,6 +215,7 @@ export function Chat() {
               }
             }}
           />
+          <MicButton disabled={busy} onText={(text) => send(text, { spoken: true })} />
           <button className="button" disabled={busy || !draft.trim()}>
             Send
           </button>

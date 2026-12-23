@@ -55,7 +55,7 @@ async def handle_invalid_input(request: Request, error: RequestValidationError) 
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health() -> dict[str, str]:
     """For the host and the uptime pinger. Leaves the DB alone, so pings never keep Neon awake."""
-    return {"status": "ok"}
+    return {"status": "ok", "commit": settings.render_git_commit, "model": settings.llm_model}
 
 
 @app.get("/health/db")

@@ -4,6 +4,7 @@ load_context -> gate -> confirm / decline / refresh ------------> respond
                   \\---> decide <-> run_tools (at most 8 calls) --/
 """
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass
@@ -46,6 +47,7 @@ class State(TypedDict, total=False):
     input_tokens: int
     output_tokens: int
     text: str  # what the assistant says
+    model: str  # the last one that answered
     asked: bool
     failed: bool
     wants_preview: bool
@@ -114,7 +116,11 @@ async def decide(state: State) -> State:
     fallback = (settings.llm_fallback_provider, settings.llm_fallback_model)
     # After a switch the turn stays on the fallback, because tool calls differ between providers.
     use_fallback = state.get("use_fallback", False)
-    for provider, model in [fallback] if use_fallback else [main, main, fallback]:
+    for attempt, (provider, model) in enumerate(
+        [fallback, fallback] if use_fallback else [main, main, fallback]
+    ):
+        if attempt == 1:
+            await asyncio.sleep(settings.llm_retry_seconds)  # often enough for a rate limit
         messages = state["messages"]
         if (provider, model) == fallback and not use_fallback:
             messages = for_other_provider(messages)
@@ -135,6 +141,7 @@ async def decide(state: State) -> State:
     return {
         "messages": [*messages, message],
         "use_fallback": use_fallback,
+        "model": model,
         "input_tokens": state["input_tokens"] + reply.input_tokens,
         "output_tokens": state["output_tokens"] + reply.output_tokens,
         "text": reply.text,

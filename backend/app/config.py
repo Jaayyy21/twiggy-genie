@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # The address clients use for this API. MCP rejects requests made to any other host.
     public_url: str = "http://localhost:8000"
 
+    # Set by Render. Shows which version is live, and ties eval results to a commit.
+    render_git_commit: str = "local"
+
     # The port this server listens on. The agent calls its own /mcp through it.
     port: int = 8000
 
@@ -29,6 +32,7 @@ class Settings(BaseSettings):
     llm_fallback_model: str = "qwen/qwen3.8-27b"
     gemini_api_key: str = ""
     groq_api_key: str = ""
+    llm_retry_seconds: float = 2
     max_tool_calls: int = 8
     turn_timeout_seconds: float = 90
 

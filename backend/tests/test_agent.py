@@ -42,6 +42,7 @@ def script(monkeypatch):
         return llm.Reply(tool_calls=calls, input_tokens=100, output_tokens=10)
 
     monkeypatch.setattr(llm, "chat", fake_chat)
+    monkeypatch.setattr(settings, "llm_retry_seconds", 0)
 
     def set_replies(*new) -> list[dict]:
         replies[:] = new

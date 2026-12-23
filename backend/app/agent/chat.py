@@ -127,6 +127,7 @@ async def run_turn(session_id: uuid.UUID, turn: TurnInput, token: str) -> AsyncI
         "text": text,
         "asked": asked,
         "failed": failed,
+        "model": state.get("model"),
         "tool_calls": len(trace),
         **usage,
     }

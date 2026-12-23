@@ -321,3 +321,15 @@ async def test_the_usual_is_checked_against_todays_profile(client, login_as, pic
     prompt = seen[-1]["messages"][0]["content"]
     assert dish["id"] in prompt and "BLOCKED now" in prompt
     assert (await client.get("/api/usual", headers=await login_as())).json() == []
+
+
+async def test_a_false_claim_is_sent_back_once(client, login_as, pick, script, say):
+    headers = await login_as()
+    seen = script("I've added ten biryanis for you.", "Shall I add a biryani?")
+    turn = await say(headers, "biryani")
+    assert turn["done"]["text"] == "Shall I add a biryani?"
+    assert "did not change" in seen[-1]["messages"][-1]["content"]
+    script([tool("add_to_cart", dish_id=pick()["id"])], "I added a dosa.")
+    assert "I added a dosa." in (await say(headers, "dosa"))["done"]["text"]
+    script("Your order is placed!", "Your order has been placed!")  # stubborn: only one retry
+    assert "order" not in await say(headers, "thanks")

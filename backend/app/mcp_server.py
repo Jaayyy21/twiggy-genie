@@ -107,7 +107,8 @@ def extras(extra_allergens: list[str] | None, stricter_diet: str | None) -> dict
 async def search_restaurants(
     ctx: Context,
     query: Annotated[
-        str | None, Field(description="Words from a dish name or cuisine: 'paneer biryani'")
+        str | None,
+        Field(description="Words from a dish name or cuisine, never 'spicy' or 'cheap'"),
     ] = None,
     cuisine: Annotated[
         str | None,

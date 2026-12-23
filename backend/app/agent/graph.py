@@ -2,6 +2,8 @@
 
 load_context -> gate -> confirm / decline / refresh ------------> respond
                   \\---> decide <-> run_tools (at most 8 calls) --/
+
+    decide -> correct -> decide: once, if the reply claims something that did not happen.
 """
 
 import asyncio
@@ -16,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from app.agent import llm
 from app.agent.asking import one_question, why_not_ask
 from app.agent.gate import next_step
+from app.agent.honesty import false_claim
 from app.agent.prompt import system_prompt
 from app.agent.toolbox import Toolbox, compact
 from app.config import settings
@@ -51,13 +54,16 @@ class State(TypedDict, total=False):
     model: str  # the last one that answered
     asked: bool
     failed: bool
+    corrected: bool
     wants_preview: bool
 
 
 async def load_context(state: State) -> State:
     turn, toolbox = state["turn"], state["toolbox"]
     cart = await toolbox.call("view_cart", {})
-    prompt = system_prompt(turn.profile, turn.usual, compact("view_cart", cart), turn.seen_before)
+    prompt = system_prompt(
+        turn.profile, turn.usual, compact("view_cart", cart), turn.seen_before, turn.message
+    )
     return {
         "messages": [
             {"role": "system", "content": prompt},
@@ -166,8 +172,20 @@ def for_other_provider(messages: list[dict]) -> list[dict]:
 
 
 def after_decide(state: State) -> str:
-    wants_tools = not state.get("failed") and "tool_calls" in state["messages"][-1]
-    return "run_tools" if wants_tools else "respond"
+    if state.get("failed"):
+        return "respond"
+    if "tool_calls" in state["messages"][-1]:
+        return "run_tools"
+    if not state.get("corrected") and false_claim(state["text"], state["toolbox"]):
+        return "correct"
+    return "respond"
+
+
+async def correct(state: State) -> State:
+    problem = false_claim(state["text"], state["toolbox"])
+    logger.info("Reply sent back: %s", problem)
+    note = {"role": "user", "content": f"[Note from Twiggy's code, not the user] {problem}"}
+    return {"messages": [*state["messages"], note], "corrected": True}
 
 
 async def run_tools(state: State) -> State:
@@ -236,11 +254,12 @@ def preview_text(preview: dict) -> str:
 
 def build_graph():
     graph = StateGraph(State)
-    for node in (load_context, confirm, decline, refresh, decide, run_tools, respond):
+    for node in (load_context, confirm, decline, refresh, decide, run_tools, correct, respond):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "load_context")
     graph.add_conditional_edges("load_context", gate, ["confirm", "decline", "refresh", "decide"])
-    graph.add_conditional_edges("decide", after_decide, ["run_tools", "respond"])
+    graph.add_conditional_edges("decide", after_decide, ["run_tools", "correct", "respond"])
+    graph.add_edge("correct", "decide")
     graph.add_conditional_edges("run_tools", after_tools, ["decide", "respond"])
     for node in ("confirm", "decline", "refresh"):
         graph.add_edge(node, "respond")

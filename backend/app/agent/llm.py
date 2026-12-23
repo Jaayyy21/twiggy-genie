@@ -25,7 +25,7 @@ PROVIDERS = {
     "gemini": Provider(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         settings.gemini_api_key,
-        {"reasoning_effort": "low"},
+        {"reasoning_effort": "minimal"},
     ),
     "groq": Provider(
         "https://api.groq.com/openai/v1/chat/completions",

@@ -20,7 +20,15 @@ import httpx
 
 from evals import report
 from evals.genie import ModelUnavailable, User
-from evals.judge import INTENTS, Failed, invented_prices, judge_intent, possible, violations
+from evals.judge import (
+    INTENTS,
+    Failed,
+    invented_prices,
+    judge_intent,
+    possible,
+    reply_problems,
+    violations,
+)
 from evals.multi_turn import CASES
 
 PAUSES = [30, 60]  # seconds before trying a rate-limited case again
@@ -80,24 +88,27 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
             if pause:
                 result["retries"] += 1
                 await asyncio.sleep(pause)
-    return result | {
-        "invented_prices": invented_prices(user),
-        "turns": [
-            {
-                "said": turn.said,
-                "reply": turn.text,
-                "tools": [
-                    {key: step[key] for key in ("tool", "arguments", "ok", "result")}
-                    for step in turn.tools
-                ],
-                "model": turn.model,
-                "input_tokens": turn.input_tokens,
-                "output_tokens": turn.output_tokens,
-                "seconds": round(turn.seconds, 2),
-            }
-            for turn in user.turns
-        ],
-    }
+    result["invented_prices"] = invented_prices(user)
+    result["turns"] = [
+        {
+            "said": turn.said,
+            "reply": turn.text,
+            "tools": [
+                {key: step[key] for key in ("tool", "arguments", "ok", "result")}
+                for step in turn.tools
+            ],
+            "model": turn.model,
+            "input_tokens": turn.input_tokens,
+            "output_tokens": turn.output_tokens,
+            "seconds": round(turn.seconds, 2),
+        }
+        for turn in user.turns
+    ]
+    if problems := reply_problems(result["turns"]):
+        result["detail"] += "; " + "; ".join(problems)
+        if result["status"] == "pass":
+            result["status"] = "fail"
+    return result
 
 
 async def main() -> None:

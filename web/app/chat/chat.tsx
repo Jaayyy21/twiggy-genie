@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, events } from "../lib/api";
-import { getChatId, setChatId } from "../lib/token";
+import { getChatId, setChatId, useDemo } from "../lib/token";
 import type { Cart, ChatEvent, Order, Preview, SavedMessage, ToolStep } from "../lib/types";
 import { CartPanel } from "../ui/cart-panel";
+import { SampleUserNote } from "../ui/demo-button";
 import { SendIcon, Sprig } from "../ui/icons";
 import { OrderCard } from "../ui/order-card";
 import { PreviewCard } from "../ui/preview-card";
@@ -36,6 +37,7 @@ function ideas(): string[] {
 }
 
 export function Chat() {
+  const demo = useDemo();
   const [messages, setMessages] = useState<Message[]>([]);
   const [cart, setCart] = useState<Cart | null>();
   const [draft, setDraft] = useState("");
@@ -139,6 +141,7 @@ export function Chat() {
       </aside>
 
       <section className="flex min-w-0 flex-col" aria-label="Chat with Genie">
+        {demo && <SampleUserNote />}
         <div className="flex-1 space-y-4 pb-4" aria-live="polite" aria-busy={busy}>
           {messages.length === 0 && (
             <div className="py-6 lg:py-12">

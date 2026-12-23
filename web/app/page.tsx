@@ -3,9 +3,9 @@ import { DemoButton } from "./ui/demo-button";
 
 export default function Home() {
   return (
-    <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-4 py-10 md:grid-cols-2">
+    <main className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 items-center gap-12 px-4 py-10 md:grid-cols-2">
       <div className="space-y-5">
-        <h1 className="font-display text-[2.6rem] leading-[1.1] sm:text-5xl text-balance lg:text-6xl">
+        <h1 className="font-display text-[2.6rem] leading-[1.1] max-[359px]:text-4xl sm:text-5xl text-balance lg:text-6xl">
           Say what you feel like eating.
         </h1>
         <p className="max-w-prose text-lg">
@@ -19,8 +19,7 @@ export default function Home() {
           </Link>
         </div>
         <p className="text-sm text-leaf-700">
-          The demo is a vegetarian in Bengaluru with a peanut allergy and a ₹500 budget. No real
-          food is delivered.
+          No sign-up needed. No real food is delivered.
         </p>
       </div>
       <figure className="banana-leaf space-y-4 px-5 pt-14 pb-16 sm:px-8" aria-label="An example chat">

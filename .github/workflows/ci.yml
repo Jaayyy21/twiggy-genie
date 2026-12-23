@@ -48,3 +48,4 @@ jobs:
       - run: npm run build
         env:
           API_URL: http://localhost:8000
+      - run: npm test

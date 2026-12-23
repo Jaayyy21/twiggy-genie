@@ -23,7 +23,8 @@ async function send(path: string, { method, body, signal }: Options = {}): Promi
     throw new Error("Twiggy is not answering. Check your connection and try again.");
   }
   if (response.ok) return response;
-  if (response.status === 401 && token) setToken(null); // expired or revoked: back to login
+  // Expired or revoked: log out, unless a newer login has replaced this token meanwhile.
+  if (response.status === 401 && token && token === getToken()) setToken(null);
   const problem = await response.json().catch(() => null);
   throw new Error(problem?.error?.message ?? "Something went wrong. Please try again.");
 }

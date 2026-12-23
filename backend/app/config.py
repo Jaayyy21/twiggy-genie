@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # The only website whose browser code may call this API (CORS).
     web_origin: str = "http://localhost:3000"
 
+    # The address clients use for this API. MCP rejects requests made to any other host.
+    public_url: str = "http://localhost:8000"
+
     # Delivery estimate: straight-line distance x road factor, at a steady speed.
     road_factor: float = 1.3
     travel_speed_kmh: float = 25
@@ -25,6 +28,10 @@ class Settings(BaseSettings):
     ticker_seconds: float = 2
 
     token_days: int = 30
+
+    # A confirmation_id is valid this long. Totals above reconfirm_above need a second yes.
+    confirmation_minutes: int = 10
+    reconfirm_above: int = 2000
 
     @field_validator("database_url")
     @classmethod

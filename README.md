@@ -2,7 +2,7 @@
 
 Order food from any AI assistant over MCP, or from Twiggy's own chat. Built for India AI Open, Round 2.
 
-**Status:** Phase 1. Accounts, search, menus, carts and order tracking are live. Placing orders, the MCP server and the agent are not built yet.
+**Status:** Phase 2. The commerce API and the MCP server are live. The chat agent and the web app are not built yet.
 
 ## Live
 
@@ -23,6 +23,60 @@ Each call creates a new user and returns `{"token": "..."}`. Send it as `Authori
 curl -s "$API/api/restaurants?min_spice=3&max_eta_minutes=30" -H "Authorization: Bearer $TOKEN"
 ```
 
+## Connect an MCP client
+
+Endpoint: `https://twiggy-genie-api-d0x6.onrender.com/mcp` (Streamable HTTP, bearer token on every request).
+
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+
+**Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-genie-api-d0x6.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```sh
+claude mcp add --transport http twiggy https://twiggy-genie-api-d0x6.onrender.com/mcp \
+  --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Claude Desktop** has no setting for a bearer token, so it goes through the `mcp-remote` bridge (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-api-d0x6.onrender.com/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**MCP Inspector:**
+
+```sh
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-api-d0x6.onrender.com/mcp \
+  --transport http --header "Authorization: Bearer $TOKEN" --method tools/list
+```
+
+### Ordering takes a confirmation
+
+1. `preview_order` checks the cart again and returns a `confirmation_id`. It works once, for 10 minutes, and only for that exact cart, price and address.
+2. `place_order` needs that id. Above ₹2,000 the first call orders nothing: it returns `RECONFIRM_REQUIRED` with a new `confirmation_id` for a second yes. The preview announces this with `requires_reconfirmation: true`.
+
+Refusals come back as `isError: true` with `{"error": {"code", "message", "next_step"}}`, for example `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `RESTAURANT_CLOSED`, `CART_CHANGED` or `CONFIRMATION_EXPIRED`.
+
 Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
 
 ## How it behaves
@@ -32,7 +86,8 @@ Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
 - **Location** is always the city centre. Addresses are stored as text and not geocoded.
 - **Open or closed** depends only on `is_open`, as the dataset defines. `open_hours` is shown as information.
 - **Budget:** search hides dishes above the user's default budget unless `max_price` is given.
-- **Allergens** Twiggy has no data on (for example mustard) block ordering instead of being ignored. Fish has no tag in the data, so it is checked by dish name.
+- **Allergens** Twiggy has no data on (for example mustard) block ordering instead of being ignored. Fish has no tag in the data, so a fish allergy blocks dishes with fish, prawn, shrimp, crab or lobster in the name.
+- **Allergens or diets mentioned in chat** (`extra_allergens`, `stricter_diet`) are remembered on the cart. They can only tighten the profile. `clear_cart` forgets them.
 - **Orders** move by themselves, five times faster than real time. They can be cancelled only before PREPARING.
 
 ## Layout
@@ -72,6 +127,12 @@ Open http://localhost:3000. It should say "Connected: 120 restaurants, 3000 dish
 ```sh
 cd backend && uv run ruff check . && uv run pytest -q
 cd web && npm run lint && npm run build
+```
+
+Live check, 16 ordering tasks with a plain MCP client and no LLM (add `--expiry` for a 10-minute expiry test):
+
+```sh
+cd backend && uv run python ../scripts/smoke_live.py https://twiggy-genie-api-d0x6.onrender.com
 ```
 
 Backend tests use the separate `twiggy_test` database, which Compose creates.

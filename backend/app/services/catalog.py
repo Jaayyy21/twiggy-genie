@@ -4,9 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError
 from app.models import Dish, Restaurant, User
+from app.repositories import carts as cart_repo
 from app.repositories import catalog as repo
 from app.schemas import (
     DishOut,
+    FoodExtras,
     MenuDish,
     MenuOut,
     RestaurantMatch,
@@ -16,7 +18,7 @@ from app.schemas import (
     SearchOut,
 )
 from app.services.eta import eta_minutes, travel_minutes
-from app.services.food_rules import find_block, fits_diet, unverified_allergens
+from app.services.food_rules import find_block, rules_for, unverified_allergens
 
 DISHES_PER_RESTAURANT = 5
 
@@ -25,7 +27,11 @@ def restaurant_out(user: User, restaurant: Restaurant) -> RestaurantOut:
     """Leaves the description out: it is untrusted text."""
     return RestaurantOut(
         restaurant_id=restaurant.id,
-        name=restaurant.name,
+        name=restaurant.safe_name,
+        summary=(
+            f"{restaurant.cuisine} restaurant in {restaurant.city}, rated {restaurant.rating}, "
+            f"{'open' if restaurant.is_open else 'closed'}."
+        ),
         city=restaurant.city,
         cuisine=restaurant.cuisine,
         rating=restaurant.rating,
@@ -40,7 +46,7 @@ def restaurant_out(user: User, restaurant: Restaurant) -> RestaurantOut:
 def dish_out(dish: Dish) -> DishOut:
     return DishOut(
         dish_id=dish.id,
-        name=dish.name,
+        name=dish.safe_name,
         veg_type=dish.veg_type,
         jain_friendly=dish.jain_friendly,
         spice_level=dish.spice_level,
@@ -54,6 +60,8 @@ def dish_out(dish: Dish) -> DishOut:
 async def search(session: AsyncSession, user: User, filters: SearchFilters) -> SearchOut:
     city = filters.city or user.city
     max_price = filters.max_price or user.default_budget
+    cart = await cart_repo.get_active(session, user.id)
+    rules = rules_for(user, cart, filters.extra_allergens, filters.stricter_diet)
     rows = await repo.find_dishes(session, city, filters, max_price, match_restaurant_name=False)
     if not rows and filters.query and len(filters.query.split()) > 1:
         # Names mislead ("Dosa Junction 7" sells desserts), so a restaurant name is tried only
@@ -66,9 +74,7 @@ async def search(session: AsyncSession, user: User, filters: SearchFilters) -> S
         eta = eta_minutes([dish.prep_minutes], travel_minutes(user, restaurant))
         if filters.max_eta_minutes and (eta is None or eta > filters.max_eta_minutes):
             continue
-        if filters.diet and not fits_diet(dish, filters.diet):
-            continue
-        block = find_block(dish, user)
+        block = find_block(dish, rules)
         if block:
             hidden[block.code] += 1
             continue
@@ -90,11 +96,13 @@ async def search(session: AsyncSession, user: User, filters: SearchFilters) -> S
         total_restaurants=len(matches),
         hidden_dishes=dict(hidden),
         cuisines_in_city=await repo.list_cuisines(session, city),
-        unverified_allergens=unverified_allergens(user.allergens),
+        unverified_allergens=unverified_allergens(rules.allergens),
     )
 
 
-async def menu(session: AsyncSession, user: User, restaurant_id: str) -> MenuOut:
+async def menu(
+    session: AsyncSession, user: User, restaurant_id: str, extras: FoodExtras
+) -> MenuOut:
     restaurant = await repo.get_restaurant(session, restaurant_id)
     if restaurant is None:
         raise AppError(
@@ -104,9 +112,11 @@ async def menu(session: AsyncSession, user: User, restaurant_id: str) -> MenuOut
             http_status=404,
         )
     travel = travel_minutes(user, restaurant)
+    cart = await cart_repo.get_active(session, user.id)
+    rules = rules_for(user, cart, extras.extra_allergens, extras.stricter_diet)
     dishes = []
     for dish in await repo.list_dishes(session, restaurant_id):
-        block = find_block(dish, user)
+        block = find_block(dish, rules)
         dishes.append(
             MenuDish(
                 **dish_out(dish).model_dump(),

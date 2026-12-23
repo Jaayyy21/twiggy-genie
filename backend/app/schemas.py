@@ -105,14 +105,20 @@ class TokenInfo(BaseModel):
     revoked_at: datetime | None
 
 
+class FoodExtras(Input):
+    """Limits said in chat, such as "no peanuts today". They can only tighten the profile."""
+
+    extra_allergens: Allergens = []
+    stricter_diet: Diet | None = None
+
+
 # --- catalogue ---
 
 
-class SearchFilters(Input):
+class SearchFilters(FoodExtras):
     query: str | None = Field(default=None, max_length=100)
     city: City | None = None
     cuisine: str | None = Field(default=None, max_length=40)
-    diet: Diet | None = None
     max_price: Budget | None = None
     min_rating: float | None = Field(default=None, ge=0, le=5)
     min_spice: int | None = Field(default=None, ge=0, le=5)
@@ -147,6 +153,7 @@ class MenuDish(SearchDish):
 class RestaurantOut(BaseModel):
     restaurant_id: str
     name: str
+    summary: str
     city: str
     cuisine: str
     rating: float
@@ -180,13 +187,13 @@ class MenuOut(BaseModel):
 # --- cart ---
 
 
-class AddItemIn(Input):
+class AddItemIn(FoodExtras):
     dish_id: str
     quantity: int = 1
     replace_cart: bool = False
 
 
-class SetQuantityIn(Input):
+class SetQuantityIn(FoodExtras):
     quantity: int
 
 
@@ -208,7 +215,24 @@ class CartOut(BaseModel):
     default_budget: int | None
     over_budget_by: int
     delivery_address: str
+    extra_allergens: list[str]
+    stricter_diet: str | None
+    warnings: list[str]
     version: int
+
+
+# --- checkout ---
+
+
+class PreviewOut(CartOut):
+    confirmation_id: str
+    expires_at: datetime
+    requires_reconfirmation: bool
+    message: str
+
+
+class PlaceOrderIn(Input):
+    confirmation_id: str
 
 
 # --- orders ---

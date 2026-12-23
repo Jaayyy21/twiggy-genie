@@ -19,6 +19,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.untrusted_text import clean_name
+
 EMPTY_ARRAY = text("'{}'")
 DIET_VALUES = "('veg', 'eggetarian', 'jain', 'nonveg')"
 ORDER_STATUS_VALUES = (
@@ -100,6 +102,10 @@ class Restaurant(Base):
     is_open: Mapped[bool]
     price_band: Mapped[int]
 
+    @property
+    def safe_name(self) -> str:
+        return clean_name(self.name)
+
 
 class Dish(Base):
     __tablename__ = "dishes"
@@ -125,6 +131,10 @@ class Dish(Base):
     price: Mapped[int]
     prep_minutes: Mapped[int]
     rating: Mapped[float]
+
+    @property
+    def safe_name(self) -> str:
+        return clean_name(self.name)
 
 
 class Cart(Base):

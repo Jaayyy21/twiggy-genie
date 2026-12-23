@@ -50,7 +50,7 @@ async def test_every_filter_is_respected(client, login_as):
 
 async def test_diet_filter_can_only_tighten(client, login_as):
     veg = await login_as("veg", "Delhi")
-    dishes = all_dishes(await search(client, veg, diet="nonveg", limit=20))
+    dishes = all_dishes(await search(client, veg, stricter_diet="nonveg", limit=20))
     assert dishes and all(dish["veg_type"] == "veg" for dish in dishes)
 
 

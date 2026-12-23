@@ -5,7 +5,17 @@ from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Order, OrderEvent, OrderItem
+from app.models import Order, OrderEvent, OrderItem, OrderPreview
+
+
+async def lock_preview(
+    session: AsyncSession, user_id: uuid.UUID, preview_id: str
+) -> OrderPreview | None:
+    return await session.scalar(
+        select(OrderPreview)
+        .where(OrderPreview.id == preview_id, OrderPreview.user_id == user_id)
+        .with_for_update()
+    )
 
 
 async def get(

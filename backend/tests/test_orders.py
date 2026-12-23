@@ -57,7 +57,7 @@ def test_stages_only_make_allowed_moves():
 
 @pytest.fixture
 def place_order(session):
-    """Insert an order directly. Placing one through the API arrives with Phase 2."""
+    """Insert an order directly, so that a test can choose how long ago it was placed."""
 
     async def place(headers, minutes_ago: float = 0) -> str:
         raw = headers["Authorization"].removeprefix("Bearer ")

@@ -28,7 +28,7 @@ async def order_out(session: AsyncSession, order: Order) -> OrderOut:
         status=status,
         can_cancel=can_move(status, "CANCELLED"),
         restaurant_id=restaurant.id,
-        restaurant_name=restaurant.name,
+        restaurant_name=restaurant.safe_name,
         delivery_address=order.delivery_address,
         total=order.total,
         eta_minutes=order.eta_minutes,
@@ -63,8 +63,19 @@ async def _get_own_order(
     return order
 
 
-async def track(session: AsyncSession, user: User, order_id: str) -> OrderOut:
-    return await order_out(session, await _get_own_order(session, user, order_id))
+async def track(session: AsyncSession, user: User, order_id: str | None = None) -> OrderOut:
+    """Without an id: the user's latest order."""
+    if order_id is not None:
+        return await order_out(session, await _get_own_order(session, user, order_id))
+    latest = await repo.list_recent(session, user.id, limit=1)
+    if not latest:
+        raise AppError(
+            "ORDER_NOT_FOUND",
+            "You have no orders yet.",
+            "Place an order first.",
+            http_status=404,
+        )
+    return await order_out(session, latest[0])
 
 
 async def list_recent(session: AsyncSession, user: User) -> list[OrderOut]:

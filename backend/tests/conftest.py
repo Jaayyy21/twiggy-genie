@@ -5,13 +5,18 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://twiggy:twiggy@localhost:5433/twiggy_test"
 )
 
+import asyncio
 import json
 from pathlib import Path
 
+import httpx2
 import pytest
+import uvicorn
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 from app.config import settings
 from app.db import SessionLocal, engine
@@ -74,3 +79,49 @@ def dataset() -> dict[str, list[dict]]:
         name: json.loads((settings.data_dir / f"{name}.json").read_text())
         for name in ("restaurants", "dishes", "intents")
     }
+
+
+@pytest.fixture
+def pick(dataset):
+    """Find a dish in the dataset that fits, so that tests do not depend on magic ids."""
+    restaurants = {r["id"]: r for r in dataset["restaurants"]}
+
+    def choose(city="Bengaluru", is_open=True, not_from=None, **fields) -> dict:
+        return next(
+            dish
+            for dish in dataset["dishes"]
+            if restaurants[dish["restaurant_id"]]["city"] == city
+            and restaurants[dish["restaurant_id"]]["is_open"] is is_open
+            and dish["restaurant_id"] != not_from
+            and all(dish[key] == value for key, value in fields.items())
+        )
+
+    return choose
+
+
+@pytest.fixture(scope="session")
+async def mcp_url(seeded_db):
+    """The real app on a real port, so tests cover the lifespan, the token check and HTTP."""
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
+    task = asyncio.create_task(server.serve())
+    while not server.started:  # noqa: ASYNC110 (uvicorn has no event to wait for)
+        await asyncio.sleep(0.02)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}/mcp"
+    server.should_exit = True
+    await task
+
+
+@pytest.fixture
+def call(mcp_url):
+    """Call one MCP tool as a real client. Returns its data, or the error object."""
+
+    async def call_tool(headers, tool, **arguments) -> dict:
+        async with httpx2.AsyncClient(headers=headers, timeout=30) as http:
+            async with Client(streamable_http_client(mcp_url, http_client=http)) as mcp_client:
+                result = await mcp_client.call_tool(tool, arguments)
+        if result.is_error:
+            return result.structured_content["error"]
+        return result.structured_content
+
+    return call_tool

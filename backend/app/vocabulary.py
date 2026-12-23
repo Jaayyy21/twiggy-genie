@@ -16,24 +16,32 @@ CITY_ALIASES = {
     "madras": "Chennai",
 }
 
-DIETS = ("veg", "eggetarian", "jain", "nonveg")
+# Each diet allows only part of what the one before it allows.
+DIETS_BY_STRICTNESS = ("nonveg", "eggetarian", "veg", "jain")
 
 # Allergens that the dataset tags on dishes.
 TAGGED_ALLERGENS = ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish")
-# Allergens the dataset does not tag, found by a word in the dish name instead.
-NAME_CHECKED_ALLERGENS = {"fish": "fish"}
+# Allergens the dataset does not tag, found by words in the dish name instead. A fish allergy
+# also blocks other seafood, to be safe.
+NAME_CHECKED_ALLERGENS = {"fish": ("fish", "prawn", "shrimp", "crab", "lobster")}
 VERIFIABLE_ALLERGENS = {*TAGGED_ALLERGENS, *NAME_CHECKED_ALLERGENS}
 
 ALLERGEN_SYNONYMS = {
     "nut": ("peanut", "tree_nut"),
     "groundnut": ("peanut",),
+    "moongphali": ("peanut",),
     "treenut": ("tree_nut",),
     "almond": ("tree_nut",),
+    "badam": ("tree_nut",),
     "cashew": ("tree_nut",),
+    "kaju": ("tree_nut",),
     "pistachio": ("tree_nut",),
     "walnut": ("tree_nut",),
     "hazelnut": ("tree_nut",),
     "milk": ("dairy",),
+    "doodh": ("dairy",),
+    "dairy_product": ("dairy",),
+    "milk_product": ("dairy",),
     "lactose": ("dairy",),
     "cheese": ("dairy",),
     "paneer": ("dairy",),
@@ -44,6 +52,8 @@ ALLERGEN_SYNONYMS = {
     "maida": ("gluten",),
     "soya": ("soy",),
     "soybean": ("soy",),
+    "anda": ("egg",),
+    "shell_fish": ("shellfish",),
     "prawn": ("shellfish",),
     "shrimp": ("shellfish",),
     "crab": ("shellfish",),
@@ -72,7 +82,7 @@ def normalise_allergens(values: list[str]) -> list[str]:
     """Map everyday words to known allergens. Unknown words are kept, never dropped:
     food_rules blocks ordering while one of them is on the profile."""
     result: set[str] = set()
-    for value in values:
+    for value in (part for text in values for part in text.split(",")):
         word = "_".join(value.lower().replace("-", " ").replace("_", " ").split())
         singular = word.removesuffix("s")
         if word in NO_ALLERGEN_WORDS:

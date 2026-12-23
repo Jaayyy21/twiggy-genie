@@ -17,5 +17,7 @@ services:
         sync: false
       - key: WEB_ORIGIN
         value: https://twiggy-genie-azure.vercel.app
+      - key: PUBLIC_URL
+        value: https://twiggy-genie-api-d0x6.onrender.com
       - key: SIM_SPEED
         value: "5"

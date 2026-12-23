@@ -10,7 +10,8 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.db import SessionLocal
-from app.errors import AppError
+from app.errors import AppError, invalid_input
+from app.mcp_server import build_mcp_app, mcp
 from app.models import Dish, Restaurant
 from app.routers import accounts, commerce
 from app.ticker import run_ticker
@@ -19,7 +20,9 @@ from app.ticker import run_ticker
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ticker = asyncio.create_task(run_ticker())
-    yield
+    # A mounted app's own lifespan never runs, so the MCP session manager is started here.
+    async with mcp.session_manager.run():
+        yield
     ticker.cancel()
     with suppress(asyncio.CancelledError):
         await ticker
@@ -45,12 +48,7 @@ async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
 @app.exception_handler(RequestValidationError)
 async def handle_invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:
     """Same shape as AppError. FastAPI's default would echo the input back, passwords included."""
-    problems = [
-        f"{'.'.join(str(part) for part in problem['loc'][1:])}: {problem['msg']}"
-        for problem in error.errors()
-    ]
-    body = AppError("INVALID_INPUT", "; ".join(problems), "Fix these fields and try again.")
-    return JSONResponse({"error": body.as_dict()}, 422)
+    return await handle_app_error(request, invalid_input(error.errors()))
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])
@@ -66,3 +64,7 @@ async def health_db() -> dict[str, int]:
         restaurants = await session.scalar(select(func.count()).select_from(Restaurant))
         dishes = await session.scalar(select(func.count()).select_from(Dish))
     return {"restaurants": restaurants, "dishes": dishes}
+
+
+# Last, because it matches every path. The MCP app itself answers only /mcp.
+app.mount("/", build_mcp_app())

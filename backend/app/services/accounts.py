@@ -130,6 +130,15 @@ async def create_eval_user(session: AsyncSession, data: EvalProfileIn) -> str:
     return raw
 
 
+def unauthorized() -> AppError:
+    return AppError(
+        "UNAUTHORIZED",
+        "The token is missing, wrong, expired or revoked.",
+        "Log in, or create a new token.",
+        http_status=401,
+    )
+
+
 async def authenticate(session: AsyncSession, raw_token: str) -> User | None:
     return await repo.get_user_by_token_hash(session, security.hash_token(raw_token))
 

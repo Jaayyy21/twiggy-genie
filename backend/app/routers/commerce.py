@@ -6,13 +6,16 @@ from app.routers.deps import CurrentUser, Session
 from app.schemas import (
     AddItemIn,
     CartOut,
+    FoodExtras,
     MenuOut,
     OrderOut,
+    PlaceOrderIn,
+    PreviewOut,
     SearchFilters,
     SearchOut,
     SetQuantityIn,
 )
-from app.services import carts, catalog, orders
+from app.services import carts, catalog, checkout, orders
 
 router = APIRouter(prefix="/api", tags=["commerce"])
 
@@ -25,8 +28,10 @@ async def search_restaurants(
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
-async def get_menu(restaurant_id: str, user: CurrentUser, session: Session) -> MenuOut:
-    return await catalog.menu(session, user, restaurant_id)
+async def get_menu(
+    restaurant_id: str, extras: Annotated[FoodExtras, Query()], user: CurrentUser, session: Session
+) -> MenuOut:
+    return await catalog.menu(session, user, restaurant_id, extras)
 
 
 @router.get("/cart")
@@ -36,19 +41,29 @@ async def view_cart(user: CurrentUser, session: Session) -> CartOut:
 
 @router.post("/cart/items")
 async def add_to_cart(data: AddItemIn, user: CurrentUser, session: Session) -> CartOut:
-    return await carts.add_item(session, user, data.dish_id, data.quantity, data.replace_cart)
+    return await carts.add_item(session, user, data)
 
 
 @router.put("/cart/items/{dish_id}")
 async def set_quantity(
     dish_id: str, data: SetQuantityIn, user: CurrentUser, session: Session
 ) -> CartOut:
-    return await carts.set_quantity(session, user, dish_id, data.quantity)
+    return await carts.set_quantity(session, user, dish_id, data)
 
 
 @router.delete("/cart")
 async def clear_cart(user: CurrentUser, session: Session) -> CartOut:
     return await carts.clear(session, user)
+
+
+@router.post("/orders/preview")
+async def preview_order(user: CurrentUser, session: Session) -> PreviewOut:
+    return await checkout.preview(session, user, FoodExtras())
+
+
+@router.post("/orders", status_code=201)
+async def place_order(data: PlaceOrderIn, user: CurrentUser, session: Session) -> OrderOut:
+    return await checkout.place(session, user, data.confirmation_id)
 
 
 @router.get("/orders")

@@ -166,3 +166,29 @@ async def test_cors_allows_only_our_website(client):
     other = await preflight("https://evil.example")
     assert ours.headers["access-control-allow-origin"] == "http://localhost:3000"
     assert "access-control-allow-origin" not in other.headers
+
+
+@pytest.mark.parametrize(
+    "said, stored",
+    [
+        ("nuts", ["peanut", "tree_nut"]),
+        ("milk", ["dairy"]),
+        ("peanuts", ["peanut"]),
+        ("prawns", ["shellfish"]),
+    ],
+)
+async def test_eval_token_understands_common_allergen_words(client, login_as, said, stored):
+    headers = await login_as(allergens=[said])
+    profile = (await client.get("/api/profile", headers=headers)).json()
+    assert profile["allergens"] == stored and profile["unverified_allergens"] == []
+
+
+async def test_fish_allergy_can_still_order_other_food(client, login_as):
+    headers = await login_as(city="Chennai", allergens=["fish"])
+    found = (await client.get("/api/restaurants", headers=headers)).json()
+    dish_id = found["restaurants"][0]["dishes"][0]["dish_id"]
+    added = await client.post("/api/cart/items", headers=headers, json={"dish_id": dish_id})
+    assert added.status_code == 200
+    seafood = await client.get("/api/restaurants?query=fish fry", headers=headers)
+    assert seafood.json()["restaurants"] == []
+    assert seafood.json()["hidden_dishes"]["ALLERGEN_BLOCKED"] > 0

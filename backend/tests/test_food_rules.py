@@ -1,7 +1,7 @@
 import pytest
 
-from app.models import Dish, User
-from app.services.food_rules import find_block
+from app.models import Cart, Dish, User
+from app.services.food_rules import FoodRules, find_block, rules_for
 from app.vocabulary import normalise_allergens
 
 
@@ -12,7 +12,7 @@ def dish(name="Test dish", veg_type="veg", jain_friendly=False, allergens=()):
 
 
 def code(dish, diet="nonveg", allergens=()):
-    block = find_block(dish, User(diet=diet, allergens=list(allergens)))
+    block = find_block(dish, FoodRules(diet, list(allergens)))
     return block.code if block else None
 
 
@@ -27,6 +27,10 @@ def code(dish, diet="nonveg", allergens=()):
         (["wheat"], ["gluten"]),
         (["eggs"], ["egg"]),
         (["Fish"], ["fish"]),
+        (["seafood"], ["fish", "shellfish"]),
+        (["Milk"], ["dairy"]),
+        (["cashews", "badam"], ["tree_nut"]),
+        (["peanuts, milk"], ["dairy", "peanut"]),
         (["none", ""], []),
         (["mustard"], ["mustard"]),  # unknown words are kept, not dropped
     ],
@@ -67,3 +71,22 @@ def test_fish_is_blocked_by_name_because_the_data_has_no_fish_tag():
 
 def test_unknown_allergen_blocks_everything():
     assert code(dish(), allergens=["mustard"]) == "ALLERGEN_UNVERIFIED"
+
+
+def test_fish_allergy_blocks_only_seafood_in_the_real_menu(dataset):
+    rules = FoodRules("nonveg", ["fish"])
+    blocked = {
+        d["name"].split(" (")[0]
+        for d in dataset["dishes"]
+        if find_block(dish(d["name"], d["veg_type"], d["jain_friendly"], d["allergens"]), rules)
+    }
+    assert blocked == {"Fish Fry", "Prawn Curry", "Crab Masala"}
+
+
+def test_chat_limits_can_only_tighten():
+    user = User(diet="veg", allergens=["soy"])
+    cart = Cart(extra_allergens=["egg"], stricter_diet="jain")
+    assert rules_for(user, cart, ["peanut"], "nonveg") == FoodRules(
+        "jain", ["egg", "peanut", "soy"]
+    )
+    assert rules_for(user, None, None, "nonveg") == FoodRules("veg", ["soy"])

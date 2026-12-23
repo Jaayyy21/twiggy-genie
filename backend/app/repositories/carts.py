@@ -16,17 +16,23 @@ async def get_active(session: AsyncSession, user_id: uuid.UUID) -> Cart | None:
 async def lock_active(session: AsyncSession, user_id: uuid.UUID) -> Cart:
     """Create the user's cart if needed, then lock it until the transaction ends, so that
     two changes at the same time are applied one after the other."""
-    await session.execute(
-        insert(Cart)
-        .values(id=uuid.uuid4(), user_id=user_id)
-        .on_conflict_do_nothing(index_elements=["user_id"], index_where=text("status = 'active'"))
-    )
-    return await session.scalar(
-        select(Cart)
-        .where(Cart.user_id == user_id, Cart.status == "active")
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    cart = None
+    # A second round is needed only if the cart was ordered while this call waited for the lock.
+    while cart is None:
+        await session.execute(
+            insert(Cart)
+            .values(id=uuid.uuid4(), user_id=user_id)
+            .on_conflict_do_nothing(
+                index_elements=["user_id"], index_where=text("status = 'active'")
+            )
+        )
+        cart = await session.scalar(
+            select(Cart)
+            .where(Cart.user_id == user_id, Cart.status == "active")
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    return cart
 
 
 async def list_items(session: AsyncSession, cart_id: uuid.UUID) -> list[tuple[CartItem, Dish]]:

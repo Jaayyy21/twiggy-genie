@@ -3,24 +3,6 @@ import asyncio
 import pytest
 
 
-@pytest.fixture
-def pick(dataset):
-    """Find a dish in the dataset that fits, so that tests do not depend on magic ids."""
-    restaurants = {r["id"]: r for r in dataset["restaurants"]}
-
-    def choose(city="Bengaluru", is_open=True, not_from=None, **fields) -> dict:
-        return next(
-            dish
-            for dish in dataset["dishes"]
-            if restaurants[dish["restaurant_id"]]["city"] == city
-            and restaurants[dish["restaurant_id"]]["is_open"] is is_open
-            and dish["restaurant_id"] != not_from
-            and all(dish[key] == value for key, value in fields.items())
-        )
-
-    return choose
-
-
 async def add(client, headers, dish_id, **body):
     return await client.post("/api/cart/items", headers=headers, json={"dish_id": dish_id, **body})
 

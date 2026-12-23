@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
+from app.agent import llm
 from app.config import settings
 from app.db import SessionLocal
 from app.errors import AppError, invalid_input
@@ -55,7 +56,7 @@ async def handle_invalid_input(request: Request, error: RequestValidationError) 
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health() -> dict[str, str]:
     """For the host and the uptime pinger. Leaves the DB alone, so pings never keep Neon awake."""
-    return {"status": "ok", "commit": settings.render_git_commit, "model": settings.llm_model}
+    return {"status": "ok", "commit": settings.render_git_commit, "model": llm.models()[0][1]}
 
 
 @app.get("/health/db")

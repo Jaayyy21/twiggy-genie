@@ -63,8 +63,7 @@ class Toolbox:
         }
         if not result.is_error:
             self._remember(name, data)
-            if name == "search_restaurants":
-                self._remember_search(arguments.get("query") or "", data)
+            self._remember_places(name, arguments, data)
         step = {
             "tool": name,
             "arguments": arguments,
@@ -83,12 +82,17 @@ class Toolbox:
             if self.said_allergens:
                 arguments["extra_allergens"] = sorted(self.said_allergens)
 
-    def _remember_search(self, query: str, data: dict) -> None:
-        if data["similar_names"]:
-            self._similar[query.lower()] = {it["restaurant_id"] for it in data["similar_names"]}
-        for place in data["restaurants"]:
-            for dish in place["dishes"]:
-                self._restaurant_of[dish["dish_id"]] = place["restaurant_id"]
+    def _remember_places(self, name: str, arguments: dict, data: dict) -> None:
+        if name == "get_menu":
+            place_id = data["restaurant"]["restaurant_id"]
+            self._restaurant_of |= {dish["dish_id"]: place_id for dish in data["dishes"]}
+        if name == "search_restaurants":
+            for place in data["restaurants"]:
+                for dish in place["dishes"]:
+                    self._restaurant_of[dish["dish_id"]] = place["restaurant_id"]
+            if data["similar_names"]:
+                close = {place["restaurant_id"] for place in data["similar_names"]}
+                self._similar[arguments["query"].lower()] = close
 
     def is_substitute(self, dish_id: str, message: str) -> bool:
         """True if the user named a restaurant that does not exist, and this dish is from one with

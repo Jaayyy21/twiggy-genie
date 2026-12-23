@@ -63,7 +63,13 @@ Real failures from eval runs: what happened, why, and what I changed. Nothing is
 
 - **Cause:** only the prompt said to ask first, and the fallback model ignored it.
 - **Change:** `Toolbox.is_substitute` refuses the dish in code until the user has answered.
-- **After:** passed the recheck.
+- **After:** passed the recheck, then failed again with another model, which found the dish through `get_menu` and not through a search. The check now knows both ways, and a test covers each.
+
+## 8. The daily quota ran out in the middle of an eval
+
+- **Where:** the second full live run (`results/2026-12-23-live-daf49d1-quota-used-up.json`): 48 of 52 cases ended in "Sorry, I cannot think right now".
+- **Cause:** the free tier of Gemini allows 500 requests a day for each model, and the runs of that day had used them. Groq alone allows 100 a day. This run says nothing about quality, so it is not in the README, but it showed that the live site had too little reserve.
+- **Change:** a third model with its own quota sits in between (`LLM_MODELS`). A used-up model is skipped at once. A model that is silent for 10 seconds is given up; it was 30, and one stuck call made a reply take 40 seconds.
 
 ## Choosing the model
 

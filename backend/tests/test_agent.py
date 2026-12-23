@@ -231,10 +231,21 @@ async def test_fallback_model_and_friendly_failure(client, login_as, script, say
     seen = script(llm.LLMError("429"), llm.LLMError("429"), "Hello from the fallback.")
     turn = await say(headers, "hi")
     assert turn["done"]["text"] == "Hello from the fallback." and not turn["done"]["failed"]
-    assert [call["provider"] for call in seen] == ["gemini", "gemini", "groq"]
-    script(*[llm.LLMError("down")] * 3)
+    assert [call["provider"] for call in seen] == ["gemini", "gemini", "gemini"]
+    script(*[llm.LLMError("down")] * 4)
     turn = await say(headers, "hi")
     assert turn["done"]["failed"] and "try again" in turn["done"]["text"]
+
+
+async def test_a_used_up_model_is_skipped_and_the_turn_stays_on_the_next(login_as, script, say):
+    headers = await login_as()
+    used_up = llm.LLMError("429", quota_used_up=True)
+    seen = script([tool("view_cart")], used_up, used_up, [tool("view_cart")], "Your cart is empty.")
+    assert (await say(headers, "what is in my cart"))["done"]["text"] == "Your cart is empty."
+    assert [call["provider"] for call in seen] == ["gemini", "gemini", "gemini", "groq", "groq"]
+    signed, unsigned = seen[2]["messages"][-2], seen[3]["messages"][-2]
+    assert "extra_content" in signed["tool_calls"][0]
+    assert "extra_content" not in unsigned["tool_calls"][0]
 
 
 async def test_chats_are_private_and_saved_with_usage(client, login_as, script, say):
@@ -383,14 +394,18 @@ async def test_an_invented_price_is_sent_back(login_as, script, say):
     assert "₹287 is in no tool result" in seen[-1]["messages"][-1]["content"]
 
 
-async def test_a_similar_restaurant_needs_agreement(client, login_as, script, say):
+@pytest.mark.parametrize("found_by", ["search_restaurants", "get_menu"])
+async def test_a_similar_restaurant_needs_agreement(client, login_as, script, say, found_by):
     headers = await login_as(city="Bengaluru")
     args = {"query": "Spice Kitchen 79"}
     page = (await client.get("/api/restaurants", params=args, headers=headers)).json()
-    dish = page["restaurants"][0]["dishes"][0]["dish_id"]
+    place = page["restaurants"][0]
+    dish = place["dishes"][0]["dish_id"]
+    if found_by == "get_menu":
+        args = {"restaurant_id": place["restaurant_id"]}
     steps = [
         [tool("search_restaurants", query="Spice House 7")],
-        [tool("search_restaurants", **args)],
+        [tool(found_by, **args)],
         [tool("add_to_cart", dish_id=dish)],
         "Spice House 7 does not exist. Is Spice Kitchen 79 fine?",
     ]

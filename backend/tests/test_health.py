@@ -1,4 +1,4 @@
-from app.config import settings
+from app.agent import llm
 
 
 async def test_health_answers_get_and_head(client):
@@ -6,7 +6,7 @@ async def test_health_answers_get_and_head(client):
     assert (await client.get("/health")).json() == {
         "status": "ok",
         "commit": "local",
-        "model": settings.llm_model,
+        "model": llm.models()[0][1],
     }
     assert (await client.head("/health")).status_code == 200
 

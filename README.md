@@ -169,4 +169,4 @@ Backend tests use the separate `twiggy_test` database, which Compose creates.
 
 ## AI tools used
 
-Claude Code wrote most of the code from my specification and under my review. The chat itself runs on Gemini, with Groq as fallback.
+Claude Code wrote most of the code from my specification and under my review. The chat itself runs on Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite and Qwen on Groq as fallbacks. All three are free tiers with a daily limit, so after heavy use Genie may say that it cannot think right now. The MCP server and the website do not depend on them.

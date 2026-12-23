@@ -48,7 +48,7 @@ class State(TypedDict, total=False):
     turn: TurnInput
     toolbox: Toolbox
     messages: list[dict]
-    use_fallback: bool
+    model_index: int
     input_tokens: int
     output_tokens: int
     text: str  # what the assistant says
@@ -124,19 +124,17 @@ async def decide(state: State) -> State:
         tools = [ASK_TOOL]
     else:
         tools = toolbox.for_model()
-    main = (settings.llm_provider, settings.llm_model)
-    fallback = (settings.llm_fallback_provider, settings.llm_fallback_model)
-    # After a switch the turn stays on the fallback, because tool calls differ between providers.
-    use_fallback = state.get("use_fallback", False)
-    for attempt, (provider, model) in enumerate(
-        [fallback, fallback] if use_fallback else [main, main, fallback]
-    ):
+    models, current, messages = llm.models(), state.get("model_index", 0), state["messages"]
+    quota_used_up = False
+    # The current model twice, then the next ones. After a switch the turn stays on the new model.
+    for attempt, index in enumerate([current, *range(current, len(models))]):
+        provider, model = models[index]
         if attempt == 1:
+            if quota_used_up:
+                continue
             await asyncio.sleep(settings.llm_retry_seconds)  # often enough for a rate limit
-        messages = state["messages"]
-        if (provider, model) == fallback and not use_fallback:
-            messages = for_other_provider(messages)
-            use_fallback = True
+        if index != current:
+            messages = llm.for_other_model(state["messages"], provider)
         write({"type": "thinking"})  # the page drops half a reply if the last attempt broke
         try:
             reply = await llm.chat(
@@ -145,6 +143,7 @@ async def decide(state: State) -> State:
             break
         except llm.LLMError as error:
             logger.warning("LLM call failed: %s", error)
+            quota_used_up = error.quota_used_up
     else:
         return {"text": SORRY, "failed": True}
     message = {"role": "assistant", "content": reply.text}
@@ -152,7 +151,7 @@ async def decide(state: State) -> State:
         message["tool_calls"] = reply.tool_calls
     return {
         "messages": [*messages, message],
-        "use_fallback": use_fallback,
+        "model_index": index,
         "model": model,
         "input_tokens": state["input_tokens"] + reply.input_tokens,
         "output_tokens": state["output_tokens"] + reply.output_tokens,
@@ -163,22 +162,6 @@ async def decide(state: State) -> State:
 def must_ask(turn: TurnInput, toolbox: Toolbox) -> bool:
     nothing_to_refer_to = not toolbox.cart.get("items") and not turn.seen_before
     return says_nothing_usable(turn.message) and nothing_to_refer_to and not turn.asked_last_turn
-
-
-def for_other_provider(messages: list[dict]) -> list[dict]:
-    """Drop fields that only the provider which wrote a tool call understands."""
-    return [
-        {
-            **message,
-            "tool_calls": [
-                {key: call[key] for key in ("id", "type", "function")}
-                for call in message["tool_calls"]
-            ],
-        }
-        if "tool_calls" in message
-        else message
-        for message in messages
-    ]
 
 
 def after_decide(state: State) -> str:

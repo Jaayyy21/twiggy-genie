@@ -44,7 +44,33 @@ class Reply:
 
 
 class LLMError(Exception):
-    pass
+    def __init__(self, message: str, quota_used_up: bool = False):
+        super().__init__(message)
+        self.quota_used_up = quota_used_up  # for today, so trying again now is pointless
+
+
+def models() -> list[tuple[str, str]]:
+    """(provider, model), best first."""
+    return [tuple(entry.split(":", 1)) for entry in settings.llm_models.split(",")]
+
+
+def for_other_model(messages: list[dict], provider: str) -> list[dict]:
+    """Make tool calls written by one model readable for another. Gemini signs its own calls and
+    refuses unsigned ones. This value is Google's documented way to pass a call from elsewhere."""
+    signature = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+    extra = {"extra_content": signature} if provider == "gemini" else {}
+    return [
+        message
+        | {
+            "tool_calls": [
+                {key: call[key] for key in ("id", "type", "function")} | extra
+                for call in message["tool_calls"]
+            ]
+        }
+        if "tool_calls" in message
+        else message
+        for message in messages
+    ]
 
 
 async def chat(
@@ -69,7 +95,7 @@ async def chat(
     reply = Reply()
     try:
         async with (
-            httpx.AsyncClient(timeout=30) as http,
+            httpx.AsyncClient(timeout=settings.llm_silence_seconds) as http,
             http.stream(
                 "POST",
                 provider.url,
@@ -78,15 +104,18 @@ async def chat(
             ) as response,
         ):
             if response.status_code != 200:
-                detail = (await response.aread()).decode()[:300]
-                raise LLMError(f"{provider_name} {response.status_code}: {detail}")
+                detail = (await response.aread()).decode()
+                raise LLMError(
+                    f"{model} {response.status_code}: {detail[:300]}",
+                    quota_used_up=response.status_code == 429 and "per day" in detail,
+                )
             async for line in response.aiter_lines():
                 if line.startswith("data: ") and line != "data: [DONE]":
                     _add_chunk(reply, json.loads(line.removeprefix("data: ")), on_text)
     except (httpx.HTTPError, json.JSONDecodeError) as error:
-        raise LLMError(f"{provider_name}: {type(error).__name__}") from error
+        raise LLMError(f"{model}: {type(error).__name__}") from error
     if not reply.text and not reply.tool_calls:
-        raise LLMError(f"{provider_name}: empty reply")
+        raise LLMError(f"{model}: empty reply")
     return reply
 
 

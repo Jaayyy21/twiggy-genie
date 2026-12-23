@@ -26,13 +26,14 @@ class Settings(BaseSettings):
     port: int = 8000
 
     # The chat model and the one used when it fails. Providers are listed in app/agent/llm.py.
-    llm_provider: str = "gemini"
-    llm_model: str = "gemini-3.5-flash-lite"
-    llm_fallback_provider: str = "groq"
-    llm_fallback_model: str = "qwen/qwen3.8-27b"
+    # provider:model, best first. Each has its own free daily quota.
+    llm_models: str = (
+        "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,groq:qwen/qwen3.8-27b"
+    )
     gemini_api_key: str = ""
     groq_api_key: str = ""
     llm_retry_seconds: float = 2
+    llm_silence_seconds: float = 10  # a model usually starts to answer in 1 to 3 seconds
     max_tool_calls: int = 8
     turn_timeout_seconds: float = 90
 

@@ -112,6 +112,7 @@ The tests use the eight real injections and 13 new ones, in English, Hindi and H
 - **An outside assistant can chain `preview_order` and `place_order` without asking its user.** The server cannot see that conversation. Tool descriptions say to ask, `place_order` is marked destructive so clients can prompt, and large orders need two steps. MCP elicitation would be the real fix, but it needs a connection back to the client, which stateless mode does not have.
 - **Fish has no tag in the dataset.** It is found by words in the dish name.
 - **Addresses are not geocoded.** Every user is at the city centre.
+- **The free model quotas are small:** 500 requests a day for each Gemini model and 100 on Groq. One chat turn needs about three. When all are used up, only the chat stops.
 - **Rate limits live in memory** and reset on restart.
 
 ## Trade-offs

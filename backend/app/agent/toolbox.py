@@ -26,7 +26,7 @@ class Toolbox:
     def __init__(self, client: Client, tools: list):
         self._client = client
         self._properties = {tool.name: tool.input_schema["properties"] for tool in tools}
-        self.for_model = [
+        self._specs = [
             {
                 "type": "function",
                 "function": {
@@ -43,6 +43,13 @@ class Toolbox:
         self.cart_changed = False
         self.preview: dict | None = None
         self.said_allergens: set[str] = set()
+
+    def for_model(self) -> list[dict]:
+        """preview_order is offered only for a cart from an earlier turn. A cart that changes in
+        this turn is previewed by the graph, which saves a slow model call."""
+        if self.cart.get("items") and not self.cart_changed:
+            return self._specs
+        return [spec for spec in self._specs if spec["function"]["name"] != "preview_order"]
 
     async def call(self, name: str, arguments: dict[str, Any]) -> dict:
         """The tool's data, or {"error": {...}} when the server refused."""

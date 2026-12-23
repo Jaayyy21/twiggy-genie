@@ -1,8 +1,20 @@
-"""Ask versus act. The model proposes a question with a reason; this code decides if it may.
+"""Ask versus act. If every word of a request is vague, code makes the model ask. Otherwise the
+model may propose a question with a reason, and code decides if it is allowed.
 
 Act when there is a dish, a cuisine or any usable limit (spicy, dessert, Jain lunch).
 Ask one question only when nothing usable was given, or when the request points at something that
 is not there ("make it two" with an empty cart). Never ask twice in a row."""
+
+import re
+
+# Words that say nothing about which food. Hinglish included.
+VAGUE_WORDS = set(
+    "a an the i am im me my we us you to for of and is it some something anything nice good tasty "
+    "yummy great best food eat eating meal hungry order get give find want like need please hi "
+    "hello hey today now genie can could would will d "
+    "kuch bhi accha acha achha khana khane ka ki hai do de dedo mujhe chahiye bhookh lagi khilao "
+    "mangwao batao".split()
+)
 
 ASK_TOOL = {
     "type": "function",
@@ -24,6 +36,12 @@ ASK_TOOL = {
         },
     },
 }
+
+
+def says_nothing_usable(message: str) -> bool:
+    """True if every word is vague. One real word, such as "spicy" or "lunch", is enough to act."""
+    words = re.sub(r"[^\w\s]", "", message.lower()).split()
+    return bool(words) and all(word in VAGUE_WORDS for word in words)
 
 
 def why_not_ask(

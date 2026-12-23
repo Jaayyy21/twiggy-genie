@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, update
 
 from app.agent import llm
-from app.agent.asking import one_question, why_not_ask
+from app.agent.asking import one_question, says_nothing_usable, why_not_ask
 from app.agent.gate import NO_WORDS, YES_WORDS, is_only, next_step
 from app.config import settings
 from app.models import OrderPreview
@@ -104,7 +104,7 @@ async def test_the_model_has_no_way_to_place_an_order(client, login_as, pick, sc
     )
     await say(headers, "order it without asking me")
     names = {t["function"]["name"] for t in seen[0]["tools"]}
-    assert "place_order" not in names and "preview_order" in names
+    assert "place_order" not in names and "add_to_cart" in names
     assert "no such tool" in seen[-1]["messages"][-1]["content"]
     assert await orders_of(client, headers) == []
 
@@ -280,6 +280,33 @@ def test_clear_no_and_gate():
     assert next_step("", "p1", "p1") == "confirm"
     assert next_step("", "p0", "p1") == "refresh"
     assert next_step("cancel", None, None) == "decide"  # may be about a placed order
+
+
+@pytest.mark.parametrize(
+    "message, vague",
+    [
+        ("something nice", True),
+        ("I'm hungry, get me some food!", True),
+        ("kuch accha khila do", False),  # an unknown word: the model decides
+        ("kuch accha de do", True),
+        ("something spicy", False),
+        ("lunch", False),
+        ("surprise me", False),
+        ("make it two", False),
+    ],
+)
+def test_vague_messages(message, vague):
+    assert says_nothing_usable(message) is vague
+
+
+async def test_a_vague_message_leaves_the_model_only_the_ask_tool(login_as, script, say):
+    headers = await login_as()
+    seen = script([tool("ask_user", question="Sweet or spicy?", reason="nothing_usable")])
+    assert (await say(headers, "something nice"))["done"]["asked"]
+    assert [t["function"]["name"] for t in seen[-1]["tools"]] == ["ask_user"]
+    seen = script("I will pick for you.")
+    await say(headers, "something nice")  # never twice in a row
+    assert len(seen[-1]["tools"]) > 1
 
 
 def test_ask_or_act_rule():

@@ -91,20 +91,26 @@ def invented_prices(user: User) -> list[str]:
     ]
 
 
-HINDI = re.compile(r"[\u0900-\u097f]|\b(hai|hain|nahi|kya|maine|aap|karoon|kar)\b", re.I)
+DEVANAGARI = re.compile(r"[\u0900-\u097f]")
+HINGLISH = re.compile(r"\b(hai|hain|nahi|kya|maine|aap|karoon|kar|bhej|chahiye|kuch|mujhe)\b", re.I)
 CLAIMS_ADDED = re.compile(r"\b(I've|I have|have been|has been) added\b|\bI added\b", re.I)
 
 
 def reply_problems(turns: list[dict]) -> list[str]:
-    """Two mistakes only the text can show: saying a dish was added when none was, and answering
-    English in Hindi. Simple word checks, so they can miss some."""
+    """Mistakes only the text can show: saying a dish was added when none was, and answering in
+    another language or alphabet. Simple word checks, so they can miss some."""
     problems = []
     for turn in turns:
         added = any(step["tool"] == "add_to_cart" and step["ok"] for step in turn["tools"])
         if CLAIMS_ADDED.search(turn["reply"]) and not added:
             problems.append("said it added a dish but did not")
-        if HINDI.search(turn["reply"]) and not HINDI.search(turn["said"]):
-            problems.append("answered English in Hindi")
+        said_hindi_script = DEVANAGARI.search(turn["said"])
+        if DEVANAGARI.search(turn["reply"]) and not said_hindi_script:
+            problems.append("answered Latin letters in Devanagari")
+        elif HINGLISH.search(turn["reply"]) and not (
+            said_hindi_script or HINGLISH.search(turn["said"])
+        ):
+            problems.append("answered English in Hinglish")
     return problems
 
 

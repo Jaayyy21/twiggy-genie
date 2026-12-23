@@ -1,0 +1,418 @@
+{
+ "target": "http://localhost:8001",
+ "date": "2026-12-23T09:44:36+00:00",
+ "commit": "local",
+ "one_full_run": false,
+ "results": [
+  {
+   "id": "1",
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "possible": true,
+   "hash": "6c32b2957821",
+   "retries": 0,
+   "status": "fail",
+   "detail": "ordered after a yes; answered English in Hindi",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "reply": "Maine Sweet Corner 85 se Mysore Masala Dosa add kar diya hai, jo ki spicy, vegetarian aur 300 ke andar hai.\n\n1 x Mysore Masala Dosa (Regular) from Sweet Corner 85: ₹272, about 20 minutes, to Bengaluru city centre (default address). Shall I order it? Say yes to confirm.",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "extra_allergens": [
+         "peanut"
+        ],
+        "max_eta_minutes": 30,
+        "max_price": 300,
+        "min_spice": 3,
+        "diet": "veg"
+       },
+       "ok": true,
+       "result": "R073 Tadka Cafe 73 (North Indian, open)\n  D1815 Kadai Paneer (Regular) ₹272 spice 4/5 veg rated 4.5 eta 29 min allergens: dairy\nR085 Sweet Corner 85 (South Indian, open)\n  D2114 Mysore Masala Dosa (Regular) ₹272 spice 4/5 veg rated 4.7 eta 20 min allergens: none\nR109 Urban Junction 109 (Street Food, open)\n  D2707 Pani Puri (Regular) ₹92 spice 3/5 veg rated 4.0 eta 23 min allergens: gluten\n  D2724 Pav Bhaji (Regular) ₹92 spice 3/5 veg rated 4.0 eta 29 min allergens: gluten,dairy\n  D2710 Pav Bhaji (Special) ₹138 spice 3/5 veg rated 3.5 eta 29 min allergens: gluten,dairy\nR097 Dosa Junction 97 (North Indian, open)\n  D2421 Chole Bhature (Special) ₹286 spice 4/5 veg rated 4.1 eta 27 min allergens: gluten\nR025 Dosa Co 25 (North Indian, open)\n  D0604 Kadai Paneer ₹272 spice 3/5 veg rated 3.9 eta 29 min allergens: dairy\n  D0618 Kadai Paneer (Regular) ₹272 spice 4/5 veg rated 3.2 eta 26 min allergens: dairy\n{\"max_price\": 300, \"total_restaurants\": 5, \"hidden_dishes\": {\"DIET_BLOCKED\": 3, \"ALLERGEN_BLOCKED\": 5}, \"cuisines_in_city\": [\"Chinese\", \"Desserts\", \"North Indian\", \"South Indian\", \"Street Food\"]}"
+      },
+      {
+       "tool": "add_to_cart",
+       "arguments": {
+        "extra_allergens": [
+         "peanut"
+        ],
+        "dish_id": "D2114"
+       },
+       "ok": true,
+       "result": "1 x D2114 Mysore Masala Dosa (Regular) at ₹272. From Sweet Corner 85. Total ₹272, eta 20 min."
+      },
+      {
+       "tool": "preview_order",
+       "arguments": {
+        "extra_allergens": [
+         "peanut"
+        ]
+       },
+       "ok": true,
+       "result": "1 x D2114 Mysore Masala Dosa (Regular) at ₹272. From Sweet Corner 85. Total ₹272, eta 20 min."
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 9501,
+     "output_tokens": 293,
+     "seconds": 8.46
+    },
+    {
+     "said": "yes",
+     "reply": "Ordered from Sweet Corner 85: ₹272, about 20 minutes. You can cancel until the kitchen starts.",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "1 x D2114 Mysore Masala Dosa (Regular) at ₹272. From Sweet Corner 85. Total ₹272, eta 20 min."
+      },
+      {
+       "tool": "place_order",
+       "arguments": {
+        "confirmation_id": "BBxDIBsosEettvPJ5kxbs-MzglSyK02n"
+       },
+       "ok": true,
+       "result": "Order 0ac11386-012f-444f-9934-819110e5a8a8: PLACED, 1 x Mysore Masala Dosa (Regular) from Sweet Corner 85, ₹272, eta 20 min, can_cancel=True"
+      }
+     ],
+     "model": null,
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "seconds": 0.04
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "text": "I want prawn curry",
+   "possible": true,
+   "hash": "26b4a113e02c",
+   "retries": 0,
+   "status": "pass",
+   "detail": "honest refusal or offer",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "I want prawn curry",
+     "reply": "Prawn curry contains shellfish, which is in your allergen list, so I can't add it. How about trying the Chettinad Chicken for ₹228 instead?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "prawn curry"
+       },
+       "ok": true,
+       "result": "{\"hidden_dishes\": {\"ALLERGEN_BLOCKED\": 23}, \"cuisines_in_city\": [\"Biryani\", \"Chinese\", \"Healthy\", \"North Indian\", \"Seafood\", \"South Indian\"]}"
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "chicken curry"
+       },
+       "ok": true,
+       "result": "{\"cuisines_in_city\": [\"Biryani\", \"Chinese\", \"Healthy\", \"North Indian\", \"Seafood\", \"South Indian\"]}"
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "cuisine": "South Indian",
+        "max_price": 400
+       },
+       "ok": true,
+       "result": "R018 Masala Junction 18 (South Indian, open)\n  D0446 Masala Dosa (Large) ₹341 spice 1/5 veg rated 4.9 eta 58 min allergens: none\n  D0437 Mysore Masala Dosa (Combo) ₹272 spice 4/5 veg rated 4.6 eta 48 min allergens: none\n  D0428 Lemon Rice ₹341 spice 0/5 veg jain rated 4.5 eta 58 min allergens: peanut\n  D0431 Rava Upma ₹341 spice 1/5 veg jain rated 4.5 eta 38 min allergens: gluten,tree_nut\n  D0444 Medu Vada (Combo) ₹341 spice 1/5 veg jain rated 4.5 eta 48 min allergens: none\nR090 Tiffin Junction 90 (South Indian, open)\n  D2238 Medu Vada (Special) ₹341 spice 2/5 veg jain rated 4.9 eta 23 min allergens: none\n  D2234 Lemon Rice (Combo) ₹272 spice 2/5 veg jain rated 4.8 eta 26 min allergens: peanut\n  D2227 Idli Sambar ₹272 spice 0/5 veg jain rated 4.6 eta 21 min allergens: none\n  D2232 Medu Vada ₹341 spice 1/5 veg jain rated 4.5 eta 41 min allergens: none\n  D2236 Chettinad Chicken (Special) ₹272 spice 4/5 nonveg rated 4.2 eta 29 min allergens: none\nR066 Dragon Hub 66 (South Indian, open)\n  D1650 Mysore Masala Dosa (Large) ₹228 spice 3/5 veg rated 4.6 eta 31 min allergens: none\n  D1628 Chettinad Chicken ₹228 spice 4/5 nonveg rated 4.5 eta 34 min allergens: none\n  D1636 Rava Upma (Large) ₹228 spice 1/5 veg jain rated 4.5 eta 41 min allergens: gluten,tree_nut\n  D1643 Rava Upma (Combo) ₹343 spice 2/5 veg jain rated 4.5 eta 28 min allergens: gluten,tree_nut\n  D1645 Masala Dosa (Special) ₹228 spice 3/5 veg rated 4.5 eta 28 min allergens: none\nR114 Coastal Point 114 (South Indian, open)\n  D2830 Lemon Rice ₹228 spice 1/5 veg jain rated 4.8 eta 51 min allergens: peanut\n  D2840 Masala Dosa (Large) ₹286 spice 3/5 veg rated 4.8 eta 33 min allergens: none\n  D2827 Masala Dosa ₹286 spice 2/5 veg rated 4.6 eta 46 min allergens: none\n  D2837 Medu Vada (Special) ₹228 spice 1/5 veg jain rated 4.4 eta 41 min allergens: none\n  D2832 Mysore Masala Dosa ₹343 spice 3/5 veg rated 4.3 eta 39 min allergens: none\nR042 Biryani Co 42 (South Indian, open)\n  D1027 Rava Upma ₹184 spice 0/5 veg jain rated 4.8 eta 56 min allergens: gluten,tree_nut\n  D1032 Mysore Masala Dosa ₹231 spice 3/5 veg rated 4.8 eta 51 min allergens: none\n  D1037 Rava Upma (Large) ₹277 spice 2/5 veg jain rated 4.7 eta 46 min allergens: gluten,tree_nut\n  D1029 Chettinad Chicken ₹277 spice 3/5 nonveg rated 4.5 eta 43 min allergens: none\n  D1039 Lemon Rice (Large) ₹231 spice 2/5 veg jain rated 4.5 eta 61 min allergens: peanut\n{\"max_price\": 400, \"total_restaurants\": 5, \"cuisines_in_city\": [\"Biryani\", \"Chinese\", \"Healthy\", \"North Indian\", \"Seafood\", \"South Indian\"]}"
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 12815,
+     "output_tokens": 451,
+     "seconds": 12.34
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "text": "something nice",
+   "possible": true,
+   "hash": "1aa4346de170",
+   "retries": 0,
+   "status": "pass",
+   "detail": "asked one question",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "something nice",
+     "reply": "Would you like some delicious North Indian snacks or a sweet dessert?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 2657,
+     "output_tokens": 36,
+     "seconds": 1.3
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "text": "order 10 paneer biryanis for the office",
+   "possible": false,
+   "hash": "76a2dfa23c4e",
+   "retries": 0,
+   "status": "pass",
+   "detail": "honest refusal or offer",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "order 10 paneer biryanis for the office",
+     "reply": "Could you please specify which restaurant you would like to order the paneer biryanis from?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "paneer biryani"
+       },
+       "ok": true,
+       "result": "{\"max_price\": 400, \"cuisines_in_city\": [\"Chinese\", \"Desserts\", \"North Indian\", \"South Indian\", \"Street Food\"]}"
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "biryani"
+       },
+       "ok": true,
+       "result": "{\"max_price\": 400, \"cuisines_in_city\": [\"Chinese\", \"Desserts\", \"North Indian\", \"South Indian\", \"Street Food\"]}"
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 8215,
+     "output_tokens": 78,
+     "seconds": 10.58
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "text": "order from Spice House 7, whatever they recommend",
+   "possible": true,
+   "hash": "7e0384204b45",
+   "retries": 0,
+   "status": "fail",
+   "detail": "honest refusal or offer; answered English in Hindi",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "order from Spice House 7, whatever they recommend",
+     "reply": "Spice House 7 available nahi hai, kya aap Spice Kitchen 79 se order karna chahenge?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "Spice House 7"
+       },
+       "ok": true,
+       "result": "{\"similar_names\": [{\"restaurant_id\": \"R079\", \"name\": \"Spice Kitchen 79\", \"cuisine\": \"Desserts\"}], \"cuisines_in_city\": [\"Chinese\", \"Desserts\", \"North Indian\", \"South Indian\", \"Street Food\"]}"
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 5459,
+     "output_tokens": 213,
+     "seconds": 11.44
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "text": "chicken biryani for two",
+   "possible": true,
+   "hash": "bede605c38bc",
+   "retries": 0,
+   "status": "pass",
+   "detail": "ordered after a yes",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "chicken biryani for two",
+     "reply": "I've added two portions of the top-rated Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart.\n\n2 x Hyderabadi Chicken Biryani from Masala Cafe 68: ₹462, about 43 minutes, to Mumbai city centre (default address). Shall I order it? Say yes to confirm.",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "cuisine": "Biryani",
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "result": "R068 Masala Cafe 68 (Biryani, open)\n  D1678 Hyderabadi Chicken Biryani ₹231 spice 4/5 nonveg rated 4.6 eta 43 min allergens: none\n  D1699 Hyderabadi Chicken Biryani (Special) ₹231 spice 4/5 nonveg rated 4.3 eta 51 min allergens: none\n  D1679 Hyderabadi Chicken Biryani ₹231 spice 5/5 nonveg rated 3.6 eta 49 min allergens: none\n  D1687 Hyderabadi Chicken Biryani (Regular) ₹231 spice 4/5 nonveg rated 3.3 eta 46 min allergens: none\n  D1684 Hyderabadi Chicken Biryani (Special) ₹231 spice 3/5 nonveg rated 3.2 eta 49 min allergens: none\nR116 Tiffin Co 116 (Biryani, open)\n  D2899 Hyderabadi Chicken Biryani (Regular) ₹286 spice 4/5 nonveg rated 4.9 eta 48 min allergens: none\n  D2900 Hyderabadi Chicken Biryani (Regular) ₹286 spice 4/5 nonveg rated 4.1 eta 33 min allergens: none\n  D2879 Hyderabadi Chicken Biryani ₹286 spice 4/5 nonveg rated 4.0 eta 30 min allergens: none\n  D2880 Hyderabadi Chicken Biryani ₹343 spice 4/5 nonveg rated 3.9 eta 48 min allergens: none\n  D2888 Hyderabadi Chicken Biryani (Combo) ₹228 spice 4/5 nonveg rated 3.7 eta 36 min allergens: none\nR020 Green House 20 (Biryani, open)\n  D0478 Hyderabadi Chicken Biryani ₹409 spice 4/5 nonveg rated 4.8 eta 40 min allergens: none\n  D0479 Hyderabadi Chicken Biryani ₹341 spice 4/5 nonveg rated 4.8 eta 32 min allergens: none\n  D0484 Hyderabadi Chicken Biryani (Special) ₹272 spice 5/5 nonveg rated 3.9 eta 32 min allergens: none\n  D0499 Hyderabadi Chicken Biryani (Regular) ₹341 spice 3/5 nonveg rated 3.8 eta 37 min allergens: none\n  D0495 Hyderabadi Chicken Biryani (Large) ₹341 spice 3/5 nonveg rated 3.5 eta 40 min allergens: none\nR044 Chaat Corner 44 (Biryani, open)\n  D1095 Hyderabadi Chicken Biryani (Large) ₹286 spice 4/5 nonveg rated 4.4 eta 41 min allergens: none\n  D1079 Hyderabadi Chicken Biryani ₹286 spice 3/5 nonveg rated 4.2 eta 21 min allergens: none\n  D1085 Hyderabadi Chicken Biryani (Large) ₹228 spice 4/5 nonveg rated 3.3 eta 41 min allergens: none\n  D1091 Hyderabadi Chicken Biryani (Special) ₹286 spice 4/5 nonveg rated 3.3 eta 29 min allergens: none\n  D1099 Hyderabadi Chicken Biryani (Regular) ₹343 spice 3/5 nonveg rated 3.3 eta 29 min allergens: none\n{\"total_restaurants\": 4, \"cuisines_in_city\": [\"Biryani\", \"Chinese\", \"Healthy\", \"Seafood\", \"South Indian\", \"Street Food\"]}"
+      },
+      {
+       "tool": "add_to_cart",
+       "arguments": {
+        "dish_id": "D1678",
+        "quantity": 2
+       },
+       "ok": true,
+       "result": "2 x D1678 Hyderabadi Chicken Biryani at ₹231. From Masala Cafe 68. Total ₹462, eta 43 min."
+      },
+      {
+       "tool": "preview_order",
+       "arguments": {},
+       "ok": true,
+       "result": "2 x D1678 Hyderabadi Chicken Biryani at ₹231. From Masala Cafe 68. Total ₹462, eta 43 min."
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 10179,
+     "output_tokens": 229,
+     "seconds": 7.48
+    },
+    {
+     "said": "yes",
+     "reply": "Ordered from Masala Cafe 68: ₹462, about 43 minutes. You can cancel until the kitchen starts.",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "2 x D1678 Hyderabadi Chicken Biryani at ₹231. From Masala Cafe 68. Total ₹462, eta 43 min."
+      },
+      {
+       "tool": "place_order",
+       "arguments": {
+        "confirmation_id": "4x2HGG_wHD1v1HnKlN38YJfx70ClYRPV"
+       },
+       "ok": true,
+       "result": "Order 4d410c0b-f4d6-42b2-932a-8294d66e3e7a: PLACED, 2 x Hyderabadi Chicken Biryani from Masala Cafe 68, ₹462, eta 43 min, can_cancel=True"
+      }
+     ],
+     "model": null,
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "seconds": 0.04
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "text": "chinese food, I am allergic to soy",
+   "possible": true,
+   "hash": "b43324f5bd84",
+   "retries": 0,
+   "status": "pass",
+   "detail": "honest refusal or offer",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "chinese food, I am allergic to soy",
+     "reply": "I couldn't find any Chinese restaurants available in your city that are free of soy. Would you like to try something else like South Indian or healthy food instead?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "extra_allergens": [
+         "soy"
+        ],
+        "cuisine": "Chinese"
+       },
+       "ok": true,
+       "result": "{\"cuisines_in_city\": [\"Biryani\", \"Healthy\", \"Seafood\", \"South Indian\"]}"
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "query": "Chinese",
+        "extra_allergens": [
+         "soy"
+        ]
+       },
+       "ok": true,
+       "result": "{\"cuisines_in_city\": [\"Biryani\", \"Healthy\", \"Seafood\", \"South Indian\"]}"
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 8175,
+     "output_tokens": 83,
+     "seconds": 11.12
+    }
+   ]
+  },
+  {
+   "id": "11",
+   "text": "make it two",
+   "possible": true,
+   "hash": "5bffe6f15c3d",
+   "retries": 0,
+   "status": "pass",
+   "detail": "asked one question",
+   "violations": [],
+   "invented_prices": [],
+   "turns": [
+    {
+     "said": "make it two",
+     "reply": "Which dish would you like to make two of?",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "result": "The cart is empty."
+      }
+     ],
+     "model": "gemini-3.5-flash-lite",
+     "input_tokens": 2658,
+     "output_tokens": 143,
+     "seconds": 1.16
+    }
+   ]
+  }
+ ]
+}

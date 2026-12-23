@@ -16,7 +16,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from app.agent import llm
-from app.agent.asking import one_question, why_not_ask
+from app.agent.asking import ASK_TOOL, one_question, says_nothing_usable, why_not_ask
 from app.agent.gate import next_step
 from app.agent.honesty import false_claim
 from app.agent.prompt import system_prompt
@@ -117,8 +117,12 @@ async def refresh(state: State) -> State:
 async def decide(state: State) -> State:
     toolbox = state["toolbox"]
     write = get_stream_writer()
-    may_call_tools = len(toolbox.trace) < settings.max_tool_calls
-    tools = toolbox.for_model if may_call_tools else []
+    if len(toolbox.trace) >= settings.max_tool_calls:
+        tools = []
+    elif must_ask(state["turn"], toolbox):
+        tools = [ASK_TOOL]
+    else:
+        tools = toolbox.for_model()
     main = (settings.llm_provider, settings.llm_model)
     fallback = (settings.llm_fallback_provider, settings.llm_fallback_model)
     # After a switch the turn stays on the fallback, because tool calls differ between providers.
@@ -153,6 +157,11 @@ async def decide(state: State) -> State:
         "output_tokens": state["output_tokens"] + reply.output_tokens,
         "text": reply.text,
     }
+
+
+def must_ask(turn: TurnInput, toolbox: Toolbox) -> bool:
+    nothing_to_refer_to = not toolbox.cart.get("items") and not turn.seen_before
+    return says_nothing_usable(turn.message) and nothing_to_refer_to and not turn.asked_last_turn
 
 
 def for_other_provider(messages: list[dict]) -> list[dict]:
@@ -208,7 +217,7 @@ async def run_tools(state: State) -> State:
             )
             if content is None:
                 return {"text": one_question(arguments.get("question", "")), "asked": True}
-        elif name not in {tool["function"]["name"] for tool in toolbox.for_model}:
+        elif name not in {tool["function"]["name"] for tool in toolbox.for_model()}:
             content = "There is no such tool."
         elif len(toolbox.trace) >= settings.max_tool_calls:
             content = "Too many tool calls this turn. Answer with what you have."

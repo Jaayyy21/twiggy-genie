@@ -19,7 +19,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-8">
-      <h1 className="mb-4 font-display text-3xl font-bold">Log in</h1>
+      <h1 className="title mb-5">Log in</h1>
       <Form button="Log in" onSubmit={logIn}>
         <Field label="Email">
           <input name="email" type="email" className="field" required autoComplete="email" />

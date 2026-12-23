@@ -27,7 +27,7 @@ function CopyBlock({ title, text }: { title: string; text: string }) {
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="mt-1 overflow-x-auto rounded-lg bg-leaf-900 p-3 text-sm text-leaf-50">
+      <pre className="mt-1 overflow-x-auto rounded-(--radius-leaf-sm) bg-leaf-900 p-3 text-sm text-leaf-50">
         {text}
       </pre>
     </section>
@@ -87,7 +87,7 @@ function Tokens() {
         </div>
       )}
       <section>
-        <h2 className="font-display text-xl font-bold">Active tokens</h2>
+        <h2 className="font-display text-2xl">Active tokens</h2>
         {!live && !error && <p>Loading…</p>}
         <ul className="divide-y divide-leaf-200">
           {live?.map((token) => (
@@ -112,8 +112,8 @@ function Tokens() {
 export default function ConnectPage() {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <h1 className="font-display text-3xl font-bold">Order from your own AI assistant</h1>
-      <p className="mt-1 mb-5">
+      <h1 className="title">Order from your own AI assistant</h1>
+      <p className="mt-2 mb-5">
         Any assistant that speaks MCP can order for you. Your diet, allergies and address always
         come from your Twiggy profile, whatever the assistant says.
       </p>

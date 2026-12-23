@@ -23,14 +23,14 @@ export function ToolTrace({ steps }: { steps: ToolStep[] }) {
   if (!steps.length) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-leaf-700">
+      <summary className="cursor-pointer py-1 text-leaf-700">
         {steps.length} {steps.length === 1 ? "step" : "steps"}: {describe(steps[steps.length - 1])}
       </summary>
       <ol className="mt-1 space-y-1 border-l-2 border-leaf-200 pl-3">
         {steps.map((step, index) => (
           <li key={index}>
             <details>
-              <summary className={`cursor-pointer ${step.ok ? "" : "text-chilli"}`}>
+              <summary className={`cursor-pointer py-0.5 ${step.ok ? "" : "text-chilli"}`}>
                 {describe(step)} <span className="opacity-70">({step.ms} ms)</span>
               </summary>
               <pre className="max-h-60 overflow-auto rounded bg-leaf-50 p-2 text-xs whitespace-pre-wrap">

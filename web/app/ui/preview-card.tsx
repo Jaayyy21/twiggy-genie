@@ -12,8 +12,8 @@ export function PreviewCard({
   onEdit: () => void;
 }) {
   return (
-    <section className="slip w-full max-w-sm" aria-label="Order preview">
-      <h2 className="font-display text-xl font-bold">Order preview</h2>
+    <section className="slip w-full animate-arrive motion-reduce:animate-none max-w-sm" aria-label="Order preview">
+      <h2 className="font-display text-2xl">Order preview</h2>
       <p className="text-sm">
         {preview.restaurant?.name}, about {preview.eta_minutes} minutes
       </p>
@@ -27,7 +27,7 @@ export function PreviewCard({
           </li>
         ))}
       </ul>
-      <p className="flex justify-between text-lg font-semibold">
+      <p className="flex justify-between text-xl font-semibold">
         <span>Total</span>
         <span className="tabular-nums">₹{preview.total}</span>
       </p>
@@ -40,10 +40,10 @@ export function PreviewCard({
       )}
       {active && (
         <div className="mt-3 flex gap-2">
-          <button className="button" onClick={onConfirm}>
+          <button className="button flex-1" onClick={onConfirm}>
             Confirm
           </button>
-          <button className="button-quiet border-leaf-900 text-leaf-900 hover:bg-white" onClick={onEdit}>
+          <button className="button-quiet border-leaf-900 bg-transparent px-6 text-leaf-900 hover:bg-white" onClick={onEdit}>
             Edit
           </button>
         </div>

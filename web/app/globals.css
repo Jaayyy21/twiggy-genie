@@ -1,16 +1,36 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-leaf-50: #f1f7ea;
-  --color-leaf-100: #dfecd0;
-  --color-leaf-200: #c2d9a9;
-  --color-leaf-600: #3d7a2e;
-  --color-leaf-700: #2c5f22;
-  --color-leaf-900: #17351a;
-  --color-slip: #ffd84d;
-  --color-chilli: #b3261e;
-  --font-display: var(--font-baloo);
+  --color-leaf-50: #eef5ec;
+  --color-leaf-100: #d9e9d5;
+  --color-leaf-200: #b5d0b0;
+  --color-leaf-600: #2f7a45;
+  --color-leaf-700: #1d5c33;
+  --color-leaf-900: #0f3020;
+  --color-slip: #ffc93c;
+  --color-chilli: #a81f17;
+  --font-display: var(--font-yatra);
   --font-sans: var(--font-mukta);
+  /* Two round corners and two sharp ones: the outline of a leaf. */
+  --radius-leaf: 1.25rem 0.25rem;
+  --radius-leaf-sm: 0.875rem 0.2rem;
+  --animate-arrive: arrive 260ms ease-out;
+  --animate-sway: sway 1.2s ease-in-out infinite alternate;
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes sway {
+    from {
+      transform: rotate(-14deg);
+    }
+    to {
+      transform: rotate(14deg);
+    }
+  }
 }
 
 @layer base {
@@ -25,30 +45,48 @@
     outline: 3px solid var(--color-leaf-600);
     outline-offset: 2px;
   }
+  /* The green outline would vanish on the dark green surfaces. */
+  .on-dark :focus-visible {
+    outline-color: var(--color-slip);
+  }
 }
 
 @layer components {
   .button {
-    @apply rounded-full bg-leaf-700 px-5 py-2 font-semibold text-white hover:bg-leaf-900 disabled:opacity-50;
+    @apply min-h-11 rounded-(--radius-leaf-sm) bg-leaf-700 px-5 py-2 font-semibold text-white transition-colors hover:bg-leaf-900 disabled:opacity-50;
   }
   .button-quiet {
-    @apply rounded-full border border-leaf-600 px-4 py-1.5 font-semibold text-leaf-700 hover:bg-leaf-100 disabled:opacity-50;
+    @apply min-h-11 rounded-(--radius-leaf-sm) border border-leaf-600 bg-white px-4 py-1.5 font-semibold text-leaf-700 transition-colors hover:bg-leaf-100 disabled:opacity-50;
+  }
+  .button-icon {
+    @apply grid size-11 shrink-0 place-items-center rounded-(--radius-leaf-sm) transition-colors disabled:opacity-40;
   }
   .field {
-    @apply w-full rounded-lg border border-leaf-200 bg-white px-3 py-2;
+    @apply min-h-11 w-full rounded-lg border border-leaf-600/60 bg-white px-3 py-2;
   }
   .card {
-    @apply rounded-2xl border border-leaf-200 bg-white p-4;
+    @apply rounded-(--radius-leaf) border border-leaf-200 bg-white p-4;
+  }
+  .title {
+    @apply font-display text-3xl leading-tight text-balance;
+  }
+  /* A banana leaf: a pale midrib with fine veins running off both sides. */
+  .banana-leaf {
+    background:
+      linear-gradient(90deg, transparent calc(50% - 3px), #8fbf7f 0 calc(50% + 3px), transparent 0),
+      repeating-linear-gradient(68deg, transparent 0 15px, rgb(255 255 255 / 0.09) 15px 17px) left /
+        50% 100% no-repeat,
+      repeating-linear-gradient(-68deg, transparent 0 15px, rgb(255 255 255 / 0.09) 15px 17px) right /
+        50% 100% no-repeat,
+      var(--color-leaf-600);
+    border-radius: 9rem 1rem;
   }
   /* The order preview looks like a kitchen slip torn off a pad. */
   .slip {
-    @apply bg-slip px-4 pt-3 pb-5 text-leaf-900;
-    clip-path: polygon(
-      0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%,
-      80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px),
-      55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%,
-      30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px),
-      5% 100%, 0 calc(100% - 8px)
-    );
+    @apply bg-slip px-4 pt-4 pb-6 text-leaf-900;
+    --tooth: 14px;
+    mask:
+      linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
+      conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / var(--tooth) 7px repeat-x;
   }
 }

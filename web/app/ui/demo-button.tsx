@@ -25,7 +25,7 @@ export function DemoButton() {
 
   return (
     <div>
-      <button className="button text-lg" onClick={start} disabled={state === "busy"}>
+      <button className="button min-h-12 text-lg" onClick={start} disabled={state === "busy"}>
         {state === "busy" ? "Opening the kitchen…" : "Try the demo"}
       </button>
       {state !== "idle" && state !== "busy" && (

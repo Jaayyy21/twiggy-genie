@@ -44,7 +44,7 @@ function ProfileForm() {
 export default function ProfilePage() {
   return (
     <main className="mx-auto w-full max-w-md px-4 py-8">
-      <h1 className="mb-4 font-display text-3xl font-bold">Your profile</h1>
+      <h1 className="title mb-5">Your profile</h1>
       <SignedIn>
         <ProfileForm />
       </SignedIn>

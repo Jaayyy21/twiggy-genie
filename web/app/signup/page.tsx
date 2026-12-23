@@ -23,7 +23,7 @@ export default function SignupPage() {
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-8">
-      <h1 className="mb-4 font-display text-3xl font-bold">Create an account</h1>
+      <h1 className="title mb-5">Create an account</h1>
       <Form button="Create account" onSubmit={signUp}>
         <Field label="Email">
           <input name="email" type="email" className="field" required autoComplete="email" />

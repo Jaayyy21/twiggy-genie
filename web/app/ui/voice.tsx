@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import { MicIcon } from "./icons";
 
 // Speech recognition is not in TypeScript's own browser types. This is the part used here.
 type Recognition = {
@@ -42,12 +43,16 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
   return (
     <button
       type="button"
-      className="button-quiet py-2"
+      aria-label="Speak"
+      className="button-icon text-leaf-700 hover:bg-leaf-100 aria-pressed:bg-slip aria-pressed:text-leaf-900"
       onClick={toggle}
       disabled={disabled}
       aria-pressed={listening}
     >
-      {listening ? "Listening…" : "Speak"}
+      <MicIcon />
+      <span role="status" className="sr-only">
+        {listening && "Listening…"}
+      </span>
     </button>
   );
 }

@@ -5,6 +5,7 @@ import { api, errorText, events } from "../lib/api";
 import { getChatId, setChatId } from "../lib/token";
 import type { Cart, ChatEvent, Order, Preview, SavedMessage, ToolStep } from "../lib/types";
 import { CartPanel } from "../ui/cart-panel";
+import { SendIcon, Sprig } from "../ui/icons";
 import { OrderCard } from "../ui/order-card";
 import { PreviewCard } from "../ui/preview-card";
 import { ToolTrace } from "../ui/tool-trace";
@@ -59,7 +60,7 @@ export function Chat() {
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+  }, [messages, busy]); // the Confirm button appears when busy ends
 
   /** Change the assistant message that is being written, which is always the last one. */
   function editLast(change: (message: Message) => Message) {
@@ -125,12 +126,12 @@ export function Chat() {
   }
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-4 lg:grid-cols-[1fr_20rem]">
-      <aside className="lg:order-2">
-        <div className="lg:sticky lg:top-4">
+    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-rows-[auto_1fr] gap-2 px-4 pt-1 lg:grid-cols-[1fr_20rem] lg:grid-rows-1 lg:gap-8 lg:pt-6">
+      <aside className="sticky top-0 z-10 -mx-4 bg-leaf-50 px-4 py-2 lg:static lg:mx-0 lg:p-0 lg:order-2">
+        <div className="lg:sticky lg:top-6">
           <CartPanel cart={cart} onQuantity={changeQuantity} />
           {problem && (
-            <p role="alert" className="mt-2 text-chilli">
+            <p role="alert" className="mt-2 rounded-lg border border-chilli bg-white px-3 py-2 text-chilli">
               {problem}
             </p>
           )}
@@ -140,11 +141,12 @@ export function Chat() {
       <section className="flex min-w-0 flex-col" aria-label="Chat with Genie">
         <div className="flex-1 space-y-4 pb-4" aria-live="polite" aria-busy={busy}>
           {messages.length === 0 && (
-            <div className="py-8">
-              <h1 className="font-display text-3xl font-bold">What do you feel like eating?</h1>
-              <div className="mt-4 flex flex-wrap gap-2">
+            <div className="py-6 lg:py-12">
+              <Sprig className="mb-3 size-14" />
+              <h1 className="font-display text-4xl leading-tight text-balance">What do you feel like eating?</h1>
+              <div className="mt-6 grid gap-2 sm:grid-cols-2">
                 {ideas().map((idea) => (
-                  <button key={idea} className="button-quiet" onClick={() => send(idea)}>
+                  <button key={idea} className="button-quiet min-h-13 text-left" onClick={() => send(idea)}>
                     {idea}
                   </button>
                 ))}
@@ -162,15 +164,18 @@ export function Chat() {
               return (
                 <p
                   key={index}
-                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-leaf-700 px-4 py-2 break-words text-white"
+                  className="ml-auto w-fit max-w-[85%] animate-arrive rounded-(--radius-leaf) bg-leaf-700 motion-reduce:animate-none px-4 py-2 break-words text-white"
                 >
                   {message.text}
                 </p>
               );
             return (
               <div key={index} className="space-y-2">
-                <div className="card w-fit max-w-full rounded-bl-sm py-2 sm:max-w-[85%]">
+                <div className="card w-fit max-w-full py-2.5 sm:max-w-[85%]">
                   <p className={`break-words whitespace-pre-wrap ${message.failed ? "text-chilli" : ""}`}>
+                    {!message.text && last && busy && (
+                      <Sprig className="mr-2 inline size-6 origin-bottom animate-sway motion-reduce:animate-none" />
+                    )}
                     {message.text || (last && busy ? "Looking…" : "")}
                   </p>
                   <ToolTrace steps={message.steps} />
@@ -193,32 +198,38 @@ export function Chat() {
         </div>
 
         <form
-          className="sticky bottom-0 flex items-end gap-2 bg-leaf-50 py-3"
+          className="sticky bottom-0 bg-leaf-50 pt-2 pb-4"
           onSubmit={(event) => {
             event.preventDefault();
             send(draft);
           }}
         >
-          <textarea
-            ref={input}
-            aria-label="Message"
-            placeholder="Tell Genie what you want, or what to change"
-            className="field max-h-32 min-w-0 flex-1 resize-none"
-            rows={1}
-            maxLength={1000}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                send(draft);
-              }
-            }}
-          />
-          <MicButton disabled={busy} onText={(text) => send(text, { spoken: true })} />
-          <button className="button" disabled={busy || !draft.trim()}>
-            Send
-          </button>
+          <div className="flex items-end gap-1 rounded-(--radius-leaf) border border-leaf-600 bg-white p-1.5 focus-within:ring-2 focus-within:ring-leaf-600">
+            <textarea
+              ref={input}
+              aria-label="Message"
+              placeholder="Tell Genie what you want"
+              className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none px-3 py-2.5 outline-none placeholder:text-leaf-700"
+              rows={1}
+              maxLength={1000}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  send(draft);
+                }
+              }}
+            />
+            <MicButton disabled={busy} onText={(text) => send(text, { spoken: true })} />
+            <button
+              aria-label="Send"
+              className="button-icon bg-leaf-700 text-white hover:bg-leaf-900"
+              disabled={busy || !draft.trim()}
+            >
+              <SendIcon />
+            </button>
+          </div>
         </form>
       </section>
     </main>

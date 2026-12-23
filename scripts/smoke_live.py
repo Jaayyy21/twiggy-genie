@@ -11,6 +11,7 @@ import asyncio
 import json
 import sys
 import time
+from collections.abc import Awaitable, Callable
 
 import httpx2
 from mcp import Client
@@ -269,24 +270,37 @@ TASKS = [
 ]
 
 
+def root_cause(error: BaseException) -> BaseException:
+    """The MCP client wraps connection errors in groups. Show the real one."""
+    while isinstance(error, BaseExceptionGroup):
+        error = error.exceptions[0]
+    return error
+
+
+async def run(task: Callable[[str], Awaitable[None]], base: str, slots: asyncio.Semaphore) -> bool:
+    async with slots:
+        started = time.monotonic()
+        try:
+            await task(base)
+            outcome = "PASS"
+        except Exception as error:  # one broken task must not hide the results of the others
+            cause = root_cause(error)
+            outcome = f"FAIL ({type(cause).__name__}: {cause})"
+        print(f"{time.monotonic() - started:5.1f}s  {task.__name__}: {outcome}", flush=True)
+        return outcome == "PASS"
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("url")
     parser.add_argument("--expiry", action="store_true", help="also test expiry (10 minutes)")
     arguments = parser.parse_args()
     tasks = TASKS + [expired_confirmation] * arguments.expiry
-    failed = 0
-    for task in tasks:
-        started = time.monotonic()
-        try:
-            await task(arguments.url.rstrip("/"))
-            outcome = "PASS"
-        except Exception as error:  # one broken task must not hide the results of the others
-            failed += 1
-            outcome = f"FAIL ({type(error).__name__}: {error})"
-        print(f"{time.monotonic() - started:5.1f}s  {task.__name__}: {outcome}", flush=True)
-    print(f"{len(tasks) - failed}/{len(tasks)} passed")
-    return failed
+    base = arguments.url.rstrip("/")
+    slots = asyncio.Semaphore(4)  # a few at a time: the free server is small
+    results = await asyncio.gather(*(run(task, base, slots) for task in tasks))
+    print(f"{sum(results)}/{len(tasks)} passed")
+    return results.count(False)
 
 
 if __name__ == "__main__":

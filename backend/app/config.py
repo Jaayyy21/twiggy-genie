@@ -13,6 +13,18 @@ class Settings(BaseSettings):
 
     database_url: str
     data_dir: Path = REPO_ROOT / "data"
+    # The only website whose browser code may call this API (CORS).
+    web_origin: str = "http://localhost:3000"
+
+    # Delivery estimate: straight-line distance x road factor, at a steady speed.
+    road_factor: float = 1.3
+    travel_speed_kmh: float = 25
+
+    # Order simulator: 1 is real time, 5 means a 30-minute delivery takes 6 minutes.
+    sim_speed: float = 5
+    ticker_seconds: float = 2
+
+    token_days: int = 30
 
     @field_validator("database_url")
     @classmethod

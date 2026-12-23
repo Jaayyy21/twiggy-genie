@@ -2,12 +2,40 @@
 
 Order food from any AI assistant over MCP, or from Twiggy's own chat. Built for India AI Open, Round 2.
 
-**Status:** Phase 2. The commerce API and the MCP server are live. The chat agent and the web app are not built yet.
+Tell Genie "something spicy under ₹300 in 30 minutes". It finds a dish that fits your diet, allergies and budget, shows a preview, and orders only after your yes. Any other MCP client gets the same tools and the same rules.
 
 ## Live
 
 - Web: https://twiggy-genie-azure.vercel.app
 - API: https://twiggy-genie-api-d0x6.onrender.com ([health check](https://twiggy-genie-api-d0x6.onrender.com/health/db))
+
+**Try it:** press "Try the demo" on the website for a fresh vegetarian user with a peanut allergy, or log in as `demo@example.com` with password `twiggy-demo-2026` (shared by everyone, so its cart may change).
+
+The database sleeps when unused, so the first request after a quiet period can take a few seconds.
+
+## What is in it
+
+- **Commerce API:** accounts, search with diet, price, rating, spice and delivery-time filters, menus, carts, orders and a delivery simulator.
+- **MCP server** at `/mcp`: ten typed tools, a bearer token per user, and confirmation enforced in code.
+- **Genie:** a LangGraph agent that uses those same MCP tools, with streaming replies and a tool trace you can open.
+- **Web app:** chat, live cart, preview card, order status pushed as it changes, profile and MCP tokens.
+- **Extras:** "my usual" from past orders, Hinglish, speaking and listening (in browsers that support it), and suggestions by time of day.
+
+How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Evaluation
+
+All 40 dataset intents and 12 of my own multi-turn conversations run end to end against the live agent. Results are judged from the cart, the orders and the dataset. Reply text is used only to see whether Genie asked a question. There is no LLM judge.
+
+<!-- evals:start -->
+Not run yet.
+<!-- evals:end -->
+
+```sh
+uv run --project backend python -m evals.run --target https://twiggy-genie-api-d0x6.onrender.com
+```
+
+What failed on the way and what I changed: [evals/FAILURES.md](evals/FAILURES.md).
 
 ## Get a test token
 
@@ -92,8 +120,10 @@ Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
 
 ## Layout
 
-- `backend/`: FastAPI, SQLAlchemy, Alembic. Will hold the REST API, `/mcp` and the agent.
+- `backend/app/`: routers and `mcp_server.py` call `services/`, which call `repositories/`. The agent is in `agent/`.
 - `web/`: Next.js app.
+- `evals/`: eval runner, judge and results.
+- `scripts/smoke_live.py`: ordering tasks with a plain MCP client.
 - `data/`: the provided dataset, unchanged.
 
 ## Run locally
@@ -101,7 +131,7 @@ Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
 Needs [uv](https://docs.astral.sh/uv/), Node 24+ and Docker with Compose (Colima works).
 
 ```sh
-cp .env.example .env
+cp .env.example .env   # add a free GEMINI_API_KEY (and GROQ_API_KEY) to use the chat
 docker compose up -d --wait
 
 cd backend
@@ -136,3 +166,7 @@ cd backend && uv run python ../scripts/smoke_live.py https://twiggy-genie-api-d0
 ```
 
 Backend tests use the separate `twiggy_test` database, which Compose creates.
+
+## AI tools used
+
+Claude Code wrote most of the code from my specification and under my review. The chat itself runs on Gemini, with Groq as fallback.

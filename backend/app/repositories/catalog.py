@@ -27,6 +27,11 @@ async def list_cuisines(session: AsyncSession, city: str) -> list[str]:
     return sorted(rows)
 
 
+async def list_restaurants(session: AsyncSession, city: str) -> list[Restaurant]:
+    rows = await session.scalars(select(Restaurant).where(Restaurant.city == city))
+    return list(rows)
+
+
 async def find_dishes(
     session: AsyncSession,
     city: str,

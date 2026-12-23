@@ -19,6 +19,19 @@ class Settings(BaseSettings):
     # The address clients use for this API. MCP rejects requests made to any other host.
     public_url: str = "http://localhost:8000"
 
+    # The port this server listens on. The agent calls its own /mcp through it.
+    port: int = 8000
+
+    # The chat model and the one used when it fails. Providers are listed in app/agent/llm.py.
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_provider: str = "groq"
+    llm_fallback_model: str = "qwen/qwen3.8-27b"
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+    max_tool_calls: int = 8
+    turn_timeout_seconds: float = 90
+
     # Delivery estimate: straight-line distance x road factor, at a steady speed.
     road_factor: float = 1.3
     travel_speed_kmh: float = 25

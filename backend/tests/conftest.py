@@ -107,6 +107,7 @@ async def mcp_url(seeded_db):
     while not server.started:  # noqa: ASYNC110 (uvicorn has no event to wait for)
         await asyncio.sleep(0.02)
     port = server.servers[0].sockets[0].getsockname()[1]
+    settings.port = port  # where the agent looks for /mcp
     yield f"http://127.0.0.1:{port}/mcp"
     server.should_exit = True
     await task

@@ -13,7 +13,7 @@ from app.db import SessionLocal
 from app.errors import AppError, invalid_input
 from app.mcp_server import build_mcp_app, mcp
 from app.models import Dish, Restaurant
-from app.routers import accounts, commerce
+from app.routers import accounts, chat, commerce
 from app.ticker import run_ticker
 
 
@@ -37,6 +37,7 @@ app.add_middleware(
 )
 app.include_router(accounts.router)
 app.include_router(commerce.router)
+app.include_router(chat.router)
 
 
 @app.exception_handler(AppError)

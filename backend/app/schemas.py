@@ -169,11 +169,18 @@ class RestaurantMatch(RestaurantOut):
     total_matching_dishes: int
 
 
+class SimilarRestaurant(BaseModel):
+    restaurant_id: str
+    name: str
+    cuisine: str
+
+
 class SearchOut(BaseModel):
     city: str
     max_price: int | None
     restaurants: list[RestaurantMatch]
     total_restaurants: int
+    similar_names: list[SimilarRestaurant]
     hidden_dishes: dict[str, int]
     cuisines_in_city: list[str]
     unverified_allergens: list[str]
@@ -261,3 +268,21 @@ class OrderOut(BaseModel):
     eta_minutes: int
     items: list[OrderLine]
     timeline: list[OrderEventOut]
+
+
+# --- chat ---
+
+
+class ChatIn(Input):
+    message: str = Field(default="", max_length=1000)
+    session_id: uuid.UUID | None = None
+    # Set by the Confirm button. The same as saying yes to that one preview.
+    confirm_id: str | None = Field(default=None, max_length=100)
+
+
+class ChatMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    role: str
+    content: str
+    tool_trace: list[dict] | None

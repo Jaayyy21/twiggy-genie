@@ -21,3 +21,7 @@ services:
         value: https://twiggy-genie-api-d0x6.onrender.com
       - key: SIM_SPEED
         value: "5"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

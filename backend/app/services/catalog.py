@@ -1,4 +1,5 @@
 from collections import Counter
+from difflib import get_close_matches
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.schemas import (
     SearchDish,
     SearchFilters,
     SearchOut,
+    SimilarRestaurant,
 )
 from app.services.eta import eta_minutes, travel_minutes
 from app.services.food_rules import find_block, rules_for, unverified_allergens
@@ -57,6 +59,17 @@ def dish_out(dish: Dish) -> DishOut:
     )
 
 
+async def similar_names(session: AsyncSession, city: str, name: str) -> list[SimilarRestaurant]:
+    """For a restaurant that does not exist: the real ones in this city with the closest names."""
+    by_name = {place.safe_name: place for place in await repo.list_restaurants(session, city)}
+    return [
+        SimilarRestaurant(
+            restaurant_id=by_name[match].id, name=match, cuisine=by_name[match].cuisine
+        )
+        for match in get_close_matches(name, by_name, n=3)
+    ]
+
+
 async def search(session: AsyncSession, user: User, filters: SearchFilters) -> SearchOut:
     city = filters.city or user.city
     max_price = filters.max_price or user.default_budget
@@ -94,6 +107,9 @@ async def search(session: AsyncSession, user: User, filters: SearchFilters) -> S
         max_price=max_price,
         restaurants=list(matches.values())[filters.offset : filters.offset + filters.limit],
         total_restaurants=len(matches),
+        similar_names=(
+            await similar_names(session, city, filters.query) if filters.query and not rows else []
+        ),
         hidden_dishes=dict(hidden),
         cuisines_in_city=await repo.list_cuisines(session, city),
         unverified_allergens=unverified_allergens(rules.allergens),

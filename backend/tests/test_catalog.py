@@ -128,3 +128,20 @@ async def test_unknown_restaurant(client, login_as):
     response = await client.get("/api/restaurants/R999/menu", headers=await login_as())
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "RESTAURANT_NOT_FOUND"
+
+
+async def test_a_made_up_restaurant_name_gets_the_closest_real_ones(client, login_as):
+    headers = await login_as(city="Bengaluru")
+    found = await search(client, headers, query="Spice House 7")
+    assert found["restaurants"] == []
+    assert found["similar_names"] and all(place["name"] for place in found["similar_names"])
+    assert (await search(client, headers, query="paneer"))["similar_names"] == []
+
+
+async def test_only_the_website_endpoint_shows_descriptions(client, login_as, dataset):
+    headers = await login_as()
+    page = (await client.get("/api/restaurants/R007", headers=headers)).json()
+    raw = next(r["description"] for r in dataset["restaurants"] if r["id"] == "R007")
+    assert page["description"] == raw
+    menu = await client.get("/api/restaurants/R007/menu", headers=headers)
+    assert "description" not in menu.text

@@ -1,8 +1,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 
 from app.routers.deps import CurrentUser, Session
+from app.routers.sse import sse_response
 from app.schemas import (
     AddItemIn,
     CartOut,
@@ -11,6 +13,7 @@ from app.schemas import (
     OrderOut,
     PlaceOrderIn,
     PreviewOut,
+    RestaurantPageOut,
     SearchFilters,
     SearchOut,
     SetQuantityIn,
@@ -25,6 +28,13 @@ async def search_restaurants(
     filters: Annotated[SearchFilters, Query()], user: CurrentUser, session: Session
 ) -> SearchOut:
     return await catalog.search(session, user, filters)
+
+
+@router.get("/restaurants/{restaurant_id}")
+async def restaurant_page(
+    restaurant_id: str, user: CurrentUser, session: Session
+) -> RestaurantPageOut:
+    return await catalog.restaurant_page(session, user, restaurant_id)
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
@@ -74,6 +84,15 @@ async def list_orders(user: CurrentUser, session: Session) -> list[OrderOut]:
 @router.get("/orders/{order_id}")
 async def track_order(order_id: str, user: CurrentUser, session: Session) -> OrderOut:
     return await orders.track(session, user, order_id)
+
+
+@router.get("/orders/{order_id}/events")
+async def follow_order(order_id: str, user: CurrentUser, session: Session) -> StreamingResponse:
+    """Pushes the order each time its status changes, until it is delivered or cancelled."""
+    await orders.track(session, user, order_id)  # a wrong id gives a normal 404, not a stream
+    await session.close()
+    updates = orders.follow(user, order_id)
+    return sse_response(order.model_dump(mode="json") async for order in updates)
 
 
 @router.post("/orders/{order_id}/cancel")

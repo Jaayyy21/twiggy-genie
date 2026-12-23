@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -134,3 +135,18 @@ async def test_ticker_catches_up_and_never_repeats_an_event(login_as, place_orde
         .order_by(OrderEvent.at)
     )
     assert list(saved) == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"]
+
+
+async def test_status_changes_are_pushed_until_the_order_is_final(
+    client, login_as, place_order, monkeypatch
+):
+    headers = await login_as()
+    order_id = await place_order(headers)
+    monkeypatch.setattr(settings, "ticker_seconds", 0.02)
+    monkeypatch.setattr(settings, "sim_speed", ETA * 60)  # delivered in one second
+    response = await client.get(f"/api/orders/{order_id}/events", headers=headers)
+    assert response.headers["content-type"].startswith("text/event-stream")
+    pushed = [json.loads(line[6:])["status"] for line in response.text.splitlines() if line]
+    assert pushed[-1] == "DELIVERED" and 1 < len(pushed) == len(set(pushed))
+    stranger = await login_as()
+    assert (await client.get(f"/api/orders/{order_id}/events", headers=stranger)).status_code == 404

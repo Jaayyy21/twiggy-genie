@@ -186,6 +186,13 @@ class SearchOut(BaseModel):
     unverified_allergens: list[str]
 
 
+class RestaurantPageOut(RestaurantOut):
+    """For people reading the website only. No MCP tool returns the description, because it is
+    untrusted text that a model could mistake for instructions."""
+
+    description: str
+
+
 class MenuOut(BaseModel):
     restaurant: RestaurantOut
     dishes: list[MenuDish]

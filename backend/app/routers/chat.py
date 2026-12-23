@@ -1,6 +1,4 @@
-import json
 import uuid
-from collections.abc import AsyncIterator
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -8,15 +6,11 @@ from fastapi.responses import StreamingResponse
 from app.agent import chat
 from app.rate_limit import limiter
 from app.routers.deps import CurrentUser, RawToken, Session
+from app.routers.sse import sse_response
 from app.schemas import ChatIn, ChatMessageOut
 from app.services import accounts
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
-
-
-async def as_sse(events: AsyncIterator[dict]) -> AsyncIterator[str]:
-    async for event in events:
-        yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
 @router.post("")
@@ -28,12 +22,7 @@ async def send_message(
     # Give the database connection back now, not when the slow model has finished.
     await session.close()
     session_id, turn = await chat.start_turn(user.id, accounts.profile(user), data)
-    return StreamingResponse(
-        as_sse(chat.run_turn(session_id, turn, token)),
-        media_type="text/event-stream",
-        # Tells proxies to pass every event on at once.
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return sse_response(chat.run_turn(session_id, turn, token))
 
 
 @router.get("/{session_id}")

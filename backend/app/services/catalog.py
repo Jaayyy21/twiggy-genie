@@ -14,6 +14,7 @@ from app.schemas import (
     MenuOut,
     RestaurantMatch,
     RestaurantOut,
+    RestaurantPageOut,
     SearchDish,
     SearchFilters,
     SearchOut,
@@ -116,9 +117,7 @@ async def search(session: AsyncSession, user: User, filters: SearchFilters) -> S
     )
 
 
-async def menu(
-    session: AsyncSession, user: User, restaurant_id: str, extras: FoodExtras
-) -> MenuOut:
+async def get_restaurant(session: AsyncSession, restaurant_id: str) -> Restaurant:
     restaurant = await repo.get_restaurant(session, restaurant_id)
     if restaurant is None:
         raise AppError(
@@ -127,6 +126,22 @@ async def menu(
             "Search for restaurants and use a restaurant_id from the results.",
             http_status=404,
         )
+    return restaurant
+
+
+async def restaurant_page(
+    session: AsyncSession, user: User, restaurant_id: str
+) -> RestaurantPageOut:
+    restaurant = await get_restaurant(session, restaurant_id)
+    return RestaurantPageOut(
+        **restaurant_out(user, restaurant).model_dump(), description=restaurant.description
+    )
+
+
+async def menu(
+    session: AsyncSession, user: User, restaurant_id: str, extras: FoodExtras
+) -> MenuOut:
+    restaurant = await get_restaurant(session, restaurant_id)
     travel = travel_minutes(user, restaurant)
     cart = await cart_repo.get_active(session, user.id)
     rules = rules_for(user, cart, extras.extra_allergens, extras.stricter_diet)

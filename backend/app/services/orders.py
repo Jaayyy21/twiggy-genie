@@ -1,9 +1,12 @@
+import asyncio
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.db import SessionLocal
 from app.errors import AppError
 from app.models import Order, User
 from app.repositories import catalog as catalog_repo
@@ -76,6 +79,19 @@ async def track(session: AsyncSession, user: User, order_id: str | None = None) 
             http_status=404,
         )
     return await order_out(session, latest[0])
+
+
+async def follow(user: User, order_id: str) -> AsyncIterator[OrderOut]:
+    """The order now, and again each time its status changes, until it is final. Opens a
+    short database session per look, so a page left open holds no connection."""
+    last_status = None
+    while last_status not in ("DELIVERED", "CANCELLED"):
+        async with SessionLocal() as session:
+            order = await track(session, user, order_id)
+        if order.status != last_status:
+            last_status = order.status
+            yield order
+        await asyncio.sleep(settings.ticker_seconds)
 
 
 async def list_recent(session: AsyncSession, user: User) -> list[OrderOut]:

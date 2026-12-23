@@ -24,7 +24,7 @@ from app.vocabulary import CITY_CENTRES
 
 
 def default_address(city: str) -> str:
-    return f"{city} city centre (default address, please update your profile)"
+    return f"{city} city centre (default address)"
 
 
 def build_user(

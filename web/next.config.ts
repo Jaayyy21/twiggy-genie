@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Copied into the browser bundle at build time: the browser talks to the API directly.
+  env: { API_URL: process.env.API_URL },
   turbopack: {
     rules: {
       "*.css": {

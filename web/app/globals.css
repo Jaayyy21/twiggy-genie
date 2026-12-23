@@ -1,6 +1,54 @@
 @import "tailwindcss";
 
-body {
-  background: #f7fee7;
-  color: #14532d;
+@theme inline {
+  --color-leaf-50: #f1f7ea;
+  --color-leaf-100: #dfecd0;
+  --color-leaf-200: #c2d9a9;
+  --color-leaf-600: #3d7a2e;
+  --color-leaf-700: #2c5f22;
+  --color-leaf-900: #17351a;
+  --color-slip: #ffd84d;
+  --color-chilli: #b3261e;
+  --font-display: var(--font-baloo);
+  --font-sans: var(--font-mukta);
+}
+
+@layer base {
+  body {
+    background: var(--color-leaf-50);
+    color: var(--color-leaf-900);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-leaf-600);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .button {
+    @apply rounded-full bg-leaf-700 px-5 py-2 font-semibold text-white hover:bg-leaf-900 disabled:opacity-50;
+  }
+  .button-quiet {
+    @apply rounded-full border border-leaf-600 px-4 py-1.5 font-semibold text-leaf-700 hover:bg-leaf-100 disabled:opacity-50;
+  }
+  .field {
+    @apply w-full rounded-lg border border-leaf-200 bg-white px-3 py-2;
+  }
+  .card {
+    @apply rounded-2xl border border-leaf-200 bg-white p-4;
+  }
+  /* The order preview looks like a kitchen slip torn off a pad. */
+  .slip {
+    @apply bg-slip px-4 pt-3 pb-5 text-leaf-900;
+    clip-path: polygon(
+      0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%,
+      80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px),
+      55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%,
+      30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px),
+      5% 100%, 0 calc(100% - 8px)
+    );
+  }
 }

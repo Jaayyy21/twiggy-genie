@@ -1,0 +1,102 @@
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.errors import AppError
+from app.models import Order, User
+from app.repositories import catalog as catalog_repo
+from app.repositories import orders as repo
+from app.schemas import OrderEventOut, OrderLine, OrderOut
+from app.services.lifecycle import can_move, timeline
+
+
+def order_timeline(order: Order) -> list[tuple[str, datetime]]:
+    # An order placed a moment ago can be ahead of this server's clock by a hair, because the
+    # database sets placed_at. Never look at a time before the order existed.
+    now = max(datetime.now(UTC), order.placed_at)
+    return timeline(order.placed_at, order.eta_minutes, order.cancelled_at, now, settings.sim_speed)
+
+
+async def order_out(session: AsyncSession, order: Order) -> OrderOut:
+    events = order_timeline(order)
+    status = events[-1][0]
+    restaurant = await catalog_repo.get_restaurant(session, order.restaurant_id)
+    return OrderOut(
+        order_id=order.id,
+        status=status,
+        can_cancel=can_move(status, "CANCELLED"),
+        restaurant_id=restaurant.id,
+        restaurant_name=restaurant.name,
+        delivery_address=order.delivery_address,
+        total=order.total,
+        eta_minutes=order.eta_minutes,
+        items=[
+            OrderLine(
+                dish_id=item.dish_id,
+                name=item.dish_name,
+                unit_price=item.unit_price,
+                quantity=item.quantity,
+            )
+            for item in await repo.list_items(session, order.id)
+        ],
+        timeline=[OrderEventOut(status=status, at=at) for status, at in events],
+    )
+
+
+async def _get_own_order(
+    session: AsyncSession, user: User, order_id: str, lock: bool = False
+) -> Order:
+    """Someone else's order and a made-up id give the same answer, so ids leak nothing."""
+    try:
+        order = await repo.get(session, user.id, uuid.UUID(order_id), lock)
+    except ValueError:
+        order = None
+    if order is None:
+        raise AppError(
+            "ORDER_NOT_FOUND",
+            "You have no order with this id.",
+            "Check the order_id that was returned when the order was placed.",
+            http_status=404,
+        )
+    return order
+
+
+async def track(session: AsyncSession, user: User, order_id: str) -> OrderOut:
+    return await order_out(session, await _get_own_order(session, user, order_id))
+
+
+async def list_recent(session: AsyncSession, user: User) -> list[OrderOut]:
+    return [
+        await order_out(session, order)
+        for order in await repo.list_recent(session, user.id, limit=10)
+    ]
+
+
+async def cancel(session: AsyncSession, user: User, order_id: str) -> OrderOut:
+    order = await _get_own_order(session, user, order_id, lock=True)
+    status = order_timeline(order)[-1][0]
+    if not can_move(status, "CANCELLED"):
+        raise AppError(
+            "CANNOT_CANCEL",
+            f"This order is {status}. Orders can be cancelled only before PREPARING.",
+            "Track the order instead.",
+        )
+    order.cancelled_at = max(datetime.now(UTC), order.placed_at)
+    await repo.add_events(session, order.id, order_timeline(order))
+    await session.commit()
+    return await order_out(session, order)
+
+
+async def record_due_events(session: AsyncSession) -> int:
+    """Save the statuses that unfinished orders have reached. Returns how many orders are
+    still on their way."""
+    still_active = 0
+    for order in await repo.list_unfinished(session):
+        events = order_timeline(order)
+        await repo.add_events(session, order.id, events)
+        if events[-1][0] not in ("DELIVERED", "CANCELLED"):
+            still_active += 1
+    await session.commit()
+    return still_active

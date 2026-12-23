@@ -16,6 +16,7 @@ from httpx import ASGITransport, AsyncClient
 from app.config import settings
 from app.db import SessionLocal, engine
 from app.main import app
+from app.rate_limit import limiter
 from app.seed import seed
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -47,6 +48,24 @@ async def session(seeded_db):
 async def client(seeded_db):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    limiter.clear()
+
+
+@pytest.fixture
+def login_as(client):
+    """Create a fresh user through the public eval endpoint and return their auth header."""
+
+    async def create(diet="nonveg", city="Bengaluru", **profile) -> dict[str, str]:
+        body = {"diet": diet, "city": city, **profile}
+        response = await client.post("/api/eval/token", json=body)
+        assert response.status_code == 200, response.text
+        return {"Authorization": f"Bearer {response.json()['token']}"}
+
+    return create
 
 
 @pytest.fixture(scope="session")

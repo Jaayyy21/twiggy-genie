@@ -6,6 +6,7 @@ import { Header } from "./ui/header";
 
 // Both cover Latin and Devanagari, because Genie also answers in Hindi. Yatra One is drawn after
 // the hand-painted signs of Indian railway stations. It has one weight, so never make it bold.
+// Only the logo and the page headlines use it: small text and prices read better in Mukta.
 const yatra = Yatra_One({
   subsets: ["latin", "devanagari"],
   weight: "400",

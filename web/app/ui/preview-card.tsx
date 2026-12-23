@@ -13,7 +13,7 @@ export function PreviewCard({
 }) {
   return (
     <section className="slip w-full animate-arrive motion-reduce:animate-none max-w-sm" aria-label="Order preview">
-      <h2 className="font-display text-2xl">Order preview</h2>
+      <h2 className="text-2xl leading-tight font-semibold">Order preview</h2>
       <p className="text-sm">
         {preview.restaurant?.name}, about {preview.eta_minutes} minutes
       </p>
@@ -23,7 +23,7 @@ export function PreviewCard({
             <span>
               {item.quantity} × {item.name}
             </span>
-            <span className="tabular-nums">₹{item.line_total}</span>
+            <span className="font-semibold tabular-nums">₹{item.line_total}</span>
           </li>
         ))}
       </ul>

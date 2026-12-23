@@ -40,7 +40,7 @@ export function OrderCard({ initial }: { initial: Order }) {
   const reached = new Set(order.timeline.map((event) => event.status));
   return (
     <section className="card w-full max-w-md animate-arrive motion-reduce:animate-none" aria-label="Order status">
-      <h2 className="font-display text-xl">
+      <h2 className="text-xl leading-snug font-semibold">
         {order.restaurant_name}, ₹{order.total}
       </h2>
       <p className="text-sm">

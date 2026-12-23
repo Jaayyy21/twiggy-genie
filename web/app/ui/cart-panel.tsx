@@ -20,7 +20,7 @@ export function CartPanel({
       aria-label="Your cart"
     >
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3">
-        <h2 className="font-display text-xl">Your cart</h2>
+        <h2 className="text-xl font-semibold">Your cart</h2>
         {cart === undefined && <p>Loading…</p>}
         {cart !== undefined && count === 0 && (
           <p className="text-leaf-700 lg:w-full">
@@ -60,7 +60,7 @@ export function CartPanel({
               <li key={item.dish_id} className="py-3">
                 <div className="flex justify-between gap-2">
                   <span>{item.name}</span>
-                  <span className="tabular-nums">₹{item.line_total}</span>
+                  <span className="font-semibold tabular-nums">₹{item.line_total}</span>
                 </div>
                 <div className="mt-1 flex w-fit items-center rounded-(--radius-leaf-sm) border border-leaf-200">
                   <button

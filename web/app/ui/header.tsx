@@ -42,12 +42,12 @@ export function Header() {
             </Link>
           ))}
         {token && (
-          <button onClick={logOut} className="min-h-11 pl-3 text-leaf-100 hover:text-white">
+          <button onClick={logOut} className="button-account">
             Log out
           </button>
         )}
         {token === null && path !== "/login" && (
-          <Link href="/login" className="flex min-h-11 items-center pl-3 font-semibold">
+          <Link href="/login" className="button-account">
             Log in
           </Link>
         )}

@@ -61,6 +61,10 @@
   .button-icon {
     @apply grid size-11 shrink-0 place-items-center rounded-(--radius-leaf-sm) transition-colors disabled:opacity-40;
   }
+  /* Log in and Log out. It looks small, but the area that takes a tap is 44px high. */
+  .button-account {
+    @apply relative inline-flex h-9 items-center rounded-(--radius-leaf-sm) border border-leaf-200/70 px-3.5 text-sm font-semibold text-leaf-100 transition-colors after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:border-white hover:bg-leaf-700 hover:text-white sm:ml-8;
+  }
   .field {
     @apply min-h-11 w-full rounded-lg border border-leaf-600/60 bg-white px-3 py-2;
   }

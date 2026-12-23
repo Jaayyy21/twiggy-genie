@@ -33,7 +33,7 @@ export function Menu({ id }: { id: string }) {
   const { place, dishes } = loaded;
   return (
     <>
-      <h1 className="title">{place.name}</h1>
+      <h1 className="text-3xl leading-tight font-semibold text-balance">{place.name}</h1>
       <p>
         {place.cuisine} in {place.city}, rated {place.rating}. Hours {place.open_hours}.{" "}
         {!place.in_your_city && <strong>It does not deliver to your city. </strong>}
@@ -51,7 +51,7 @@ export function Menu({ id }: { id: string }) {
           <li key={dish.dish_id} className="flex items-start gap-3 py-3">
             <DietMark type={dish.veg_type} />
             <span className={`flex-1 ${dish.allowed ? "" : "opacity-75"}`}>
-              <strong>{dish.name}</strong> <span className="tabular-nums">₹{dish.price}</span>
+              <strong>{dish.name}</strong> <span className="font-semibold tabular-nums">₹{dish.price}</span>
               <span className="block text-sm">
                 {dish.blocked_reason ??
                   `${dish.veg_type}, spice ${dish.spice_level} of 5${

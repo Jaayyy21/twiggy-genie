@@ -31,10 +31,10 @@ export default function Home() {
           A spicy dosa fits, and it has no peanuts.
         </p>
         <div className="slip w-72 max-w-full">
-          <p className="font-display text-xl">Order preview</p>
+          <p className="text-xl font-semibold">Order preview</p>
           <p className="flex justify-between">
             <span>1 × Mysore Masala Dosa</span>
-            <span>₹272</span>
+            <span className="font-semibold tabular-nums">₹272</span>
           </p>
           <p className="mt-2 border-t border-dashed border-leaf-900 pt-2 font-semibold">
             Shall I order it?

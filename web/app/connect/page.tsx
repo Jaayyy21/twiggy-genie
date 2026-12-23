@@ -87,7 +87,7 @@ function Tokens() {
         </div>
       )}
       <section>
-        <h2 className="font-display text-2xl">Active tokens</h2>
+        <h2 className="text-2xl font-semibold">Active tokens</h2>
         {!live && !error && <p>Loading…</p>}
         <ul className="divide-y divide-leaf-200">
           {live?.map((token) => (

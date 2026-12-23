@@ -59,7 +59,7 @@ export function Chat() {
   }, []);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    if (messages.length) end.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]); // the Confirm button appears when busy ends
 
   /** Change the assistant message that is being written, which is always the last one. */

@@ -8,7 +8,7 @@ from app.rate_limit import limiter
 from app.routers.deps import CurrentUser, RawToken, Session
 from app.routers.sse import sse_response
 from app.schemas import ChatIn, ChatMessageOut
-from app.services import accounts
+from app.services import accounts, orders
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -19,9 +19,10 @@ async def send_message(
 ) -> StreamingResponse:
     """Streams server-sent events. Each has a "type"; the last one is "done"."""
     limiter.hit(f"chat:{user.id}", limit=20, window_seconds=60)
+    usual = await orders.usual(session, user)
     # Give the database connection back now, not when the slow model has finished.
     await session.close()
-    session_id, turn = await chat.start_turn(user.id, accounts.profile(user), data)
+    session_id, turn = await chat.start_turn(user.id, accounts.profile(user), usual, data)
     return sse_response(chat.run_turn(session_id, turn, token))
 
 

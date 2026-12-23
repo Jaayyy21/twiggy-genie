@@ -277,6 +277,17 @@ class OrderOut(BaseModel):
     timeline: list[OrderEventOut]
 
 
+class UsualDish(BaseModel):
+    """A dish from past orders, checked against today's profile, menu and opening."""
+
+    dish_id: str
+    name: str
+    restaurant_name: str
+    price: int
+    times_ordered: int
+    blocked_reason: str | None
+
+
 # --- chat ---
 
 

@@ -17,6 +17,7 @@ from app.schemas import (
     SearchFilters,
     SearchOut,
     SetQuantityIn,
+    UsualDish,
 )
 from app.services import carts, catalog, checkout, orders
 
@@ -79,6 +80,11 @@ async def place_order(data: PlaceOrderIn, user: CurrentUser, session: Session) -
 @router.get("/orders")
 async def list_orders(user: CurrentUser, session: Session) -> list[OrderOut]:
     return await orders.list_recent(session, user)
+
+
+@router.get("/usual")
+async def usual(user: CurrentUser, session: Session) -> list[UsualDish]:
+    return await orders.usual(session, user)
 
 
 @router.get("/orders/{order_id}")

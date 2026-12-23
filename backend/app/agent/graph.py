@@ -19,7 +19,7 @@ from app.agent.gate import next_step
 from app.agent.prompt import system_prompt
 from app.agent.toolbox import Toolbox, compact
 from app.config import settings
-from app.schemas import ProfileOut
+from app.schemas import ProfileOut, UsualDish
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +37,7 @@ class TurnInput:
     history: list[dict]
     seen_before: str
     profile: ProfileOut
+    usual: list[UsualDish]
 
 
 class State(TypedDict, total=False):
@@ -56,7 +57,7 @@ class State(TypedDict, total=False):
 async def load_context(state: State) -> State:
     turn, toolbox = state["turn"], state["toolbox"]
     cart = await toolbox.call("view_cart", {})
-    prompt = system_prompt(turn.profile, compact("view_cart", cart), turn.seen_before)
+    prompt = system_prompt(turn.profile, turn.usual, compact("view_cart", cart), turn.seen_before)
     return {
         "messages": [
             {"role": "system", "content": prompt},

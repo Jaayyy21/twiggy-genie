@@ -13,7 +13,7 @@ from app.db import SessionLocal
 from app.errors import AppError
 from app.models import ChatMessage, ChatSession
 from app.repositories import chats as repo
-from app.schemas import ChatIn, ChatMessageOut, ProfileOut
+from app.schemas import ChatIn, ChatMessageOut, ProfileOut, UsualDish
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ async def history(user_id: uuid.UUID, session_id: uuid.UUID) -> list[ChatMessage
 
 
 async def start_turn(
-    user_id: uuid.UUID, profile: ProfileOut, data: ChatIn
+    user_id: uuid.UUID, profile: ProfileOut, usual: list[UsualDish], data: ChatIn
 ) -> tuple[uuid.UUID, TurnInput]:
     """Load the chat (or create it) and save the user's message."""
     message = CONFIRM_CLICK if data.confirm_id else data.message
@@ -65,6 +65,7 @@ async def start_turn(
                 if step["ok"] and step["tool"] in ("search_restaurants", "get_menu")
             ),
             profile=profile,
+            usual=usual,
         )
         session.add(ChatMessage(session_id=chat.id, role="user", content=message))
         # Spent now, so a turn that breaks halfway can never leave an old yes waiting.

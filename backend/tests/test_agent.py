@@ -304,3 +304,20 @@ def test_streamed_tool_calls_are_put_together():
     assert [c["function"]["name"] for c in reply.tool_calls] == ["x", "y"]
     assert json.loads(reply.tool_calls[0]["function"]["arguments"]) == {"q": "dosa"}
     assert reply.tool_calls[0]["extra_content"] == 1
+
+
+async def test_the_usual_is_checked_against_todays_profile(client, login_as, pick, script, say):
+    headers = await login_as()
+    dish = pick(veg_type="nonveg")
+    script([tool("add_to_cart", dish_id=dish["id"])], "Done.")
+    await say(headers, "dosa")
+    await say(headers, "yes")
+    usual = (await client.get("/api/usual", headers=headers)).json()
+    assert [(d["dish_id"], d["blocked_reason"]) for d in usual] == [(dish["id"], None)]
+
+    await client.patch("/api/profile", headers=headers, json={"diet": "veg"})
+    seen = script("Your usual is not vegetarian.")
+    await say(headers, "my usual")
+    prompt = seen[-1]["messages"][0]["content"]
+    assert dish["id"] in prompt and "BLOCKED now" in prompt
+    assert (await client.get("/api/usual", headers=await login_as())).json() == []

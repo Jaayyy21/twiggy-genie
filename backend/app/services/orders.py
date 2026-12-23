@@ -11,7 +11,9 @@ from app.errors import AppError
 from app.models import Order, User
 from app.repositories import catalog as catalog_repo
 from app.repositories import orders as repo
-from app.schemas import OrderEventOut, OrderLine, OrderOut
+from app.schemas import OrderEventOut, OrderLine, OrderOut, UsualDish
+from app.services.carts import check_can_order
+from app.services.food_rules import rules_for
 from app.services.lifecycle import can_move, timeline
 
 
@@ -99,6 +101,31 @@ async def list_recent(session: AsyncSession, user: User) -> list[OrderOut]:
         await order_out(session, order)
         for order in await repo.list_recent(session, user.id, limit=10)
     ]
+
+
+async def usual(session: AsyncSession, user: User) -> list[UsualDish]:
+    """What this user orders most. A dish that was fine last month may break today's profile."""
+    rules = rules_for(user, None)
+    dishes = []
+    for dish_id, times in await repo.most_ordered_dishes(session, user.id, limit=3):
+        dish = await catalog_repo.get_dish(session, dish_id)
+        restaurant = await catalog_repo.get_restaurant(session, dish.restaurant_id)
+        try:
+            check_can_order(user, rules, dish, restaurant)
+            problem = None
+        except AppError as error:
+            problem = error.message
+        dishes.append(
+            UsualDish(
+                dish_id=dish.id,
+                name=dish.safe_name,
+                restaurant_name=restaurant.safe_name,
+                price=dish.price,
+                times_ordered=times,
+                blocked_reason=problem,
+            )
+        )
+    return dishes
 
 
 async def cancel(session: AsyncSession, user: User, order_id: str) -> OrderOut:

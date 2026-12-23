@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,22 @@ async def list_items(session: AsyncSession, order_id: uuid.UUID) -> list[OrderIt
         select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.dish_id)
     )
     return list(rows)
+
+
+async def most_ordered_dishes(
+    session: AsyncSession, user_id: uuid.UUID, limit: int
+) -> list[tuple[str, int]]:
+    """Dish ids with the number of orders they were in, most frequent first."""
+    times = func.count()
+    rows = await session.execute(
+        select(OrderItem.dish_id, times)
+        .join(Order, OrderItem.order_id == Order.id)
+        .where(Order.user_id == user_id, Order.cancelled_at.is_(None))
+        .group_by(OrderItem.dish_id)
+        .order_by(times.desc(), func.max(Order.placed_at).desc())
+        .limit(limit)
+    )
+    return [(dish_id, count) for dish_id, count in rows]
 
 
 async def list_unfinished(session: AsyncSession) -> list[Order]:

@@ -1,0 +1,9 @@
+TWIGGY_GENIE_PROMPT.md
+BRIEF.md
+WALKTHROUGH.md
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store

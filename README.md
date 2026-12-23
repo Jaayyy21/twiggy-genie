@@ -2,12 +2,38 @@
 
 Order food from any AI assistant over MCP, or from Twiggy's own chat. Built for India AI Open, Round 2.
 
-**Status:** Phase 0 (skeleton). The commerce API, MCP server and agent are not built yet.
+**Status:** Phase 1. Accounts, search, menus, carts and order tracking are live. Placing orders, the MCP server and the agent are not built yet.
 
 ## Live
 
 - Web: https://twiggy-genie-azure.vercel.app
 - API: https://twiggy-genie-api-d0x6.onrender.com ([health check](https://twiggy-genie-api-d0x6.onrender.com/health/db))
+
+## Get a test token
+
+```sh
+API=https://twiggy-genie-api-d0x6.onrender.com
+curl -s -X POST $API/api/eval/token -H 'Content-Type: application/json' \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+Each call creates a new user and returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`:
+
+```sh
+curl -s "$API/api/restaurants?min_spice=3&max_eta_minutes=30" -H "Authorization: Bearer $TOKEN"
+```
+
+Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
+
+## How it behaves
+
+- **Totals** are item prices only. There is no delivery fee or tax, so "under 300" means the same everywhere.
+- **ETA** is the slowest dish's prep time plus travel: straight-line distance x 1.3, at 25 km/h, rounded up.
+- **Location** is always the city centre. Addresses are stored as text and not geocoded.
+- **Open or closed** depends only on `is_open`, as the dataset defines. `open_hours` is shown as information.
+- **Budget:** search hides dishes above the user's default budget unless `max_price` is given.
+- **Allergens** Twiggy has no data on (for example mustard) block ordering instead of being ignored. Fish has no tag in the data, so it is checked by dish name.
+- **Orders** move by themselves, five times faster than real time. They can be cancelled only before PREPARING.
 
 ## Layout
 

@@ -108,7 +108,7 @@ async def search_restaurants(
     ctx: Context,
     query: Annotated[
         str | None,
-        Field(description="Words from a dish name or cuisine, never 'spicy' or 'cheap'"),
+        Field(description="Words from a dish name or cuisine, never 'spicy', 'cheap' or a diet"),
     ] = None,
     cuisine: Annotated[
         str | None,

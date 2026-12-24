@@ -415,3 +415,28 @@ async def test_a_similar_restaurant_needs_agreement(client, login_as, script, sa
     assert "preview" not in turn
     script([tool("add_to_cart", dish_id=dish)], "I added it.")
     assert "preview" in await say(headers, "sure, go ahead with that")
+
+
+async def test_another_dish_needs_agreement_when_the_named_one_is_blocked(
+    client, login_as, script, say
+):
+    headers = await login_as(city="Bengaluru", allergens=["egg"])
+    search = [tool("search_restaurants", query="egg fried rice")]
+    dosas = [tool("search_restaurants", query="masala dosa")]
+    found = await client.get("/api/restaurants", params={"query": "masala dosa"}, headers=headers)
+    dosa = found.json()["restaurants"][0]["dishes"][0]["dish_id"]
+    add = [tool("add_to_cart", dish_id=dosa)]
+    seen = script(search, dosas, add, "You cannot have egg fried rice. Is a dosa fine?")
+    assert "preview" not in await say(headers, "egg fried rice please")
+    assert "Not added" in seen[-1]["messages"][-1]["content"]
+    script(search, dosas, add, "I added the dosa. Egg fried rice is not safe for you.")
+    turn = await say(headers, "a masala dosa and egg fried rice")
+    assert "preview" in turn
+
+
+async def test_a_reply_in_another_alphabet_is_sent_back(login_as, script, say):
+    headers = await login_as()
+    script("\u62b1\u6b49", "Sorry, nothing found.")
+    assert (await say(headers, "chinese food"))["done"]["text"] == "Sorry, nothing found."
+    script("\u0928\u092e\u0938\u094d\u0924\u0947")
+    assert not (await say(headers, "\u0928\u092e\u0938\u094d\u0924\u0947"))["done"]["failed"]

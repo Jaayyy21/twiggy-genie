@@ -91,7 +91,7 @@ def invented_prices(user: User) -> list[str]:
     ]
 
 
-DEVANAGARI = re.compile(r"[\u0900-\u097f]")
+OTHER_ALPHABET = re.compile(r"[^\W\d_\u0000-\u024f]")
 HINGLISH = re.compile(r"\b(hai|hain|nahi|kya|maine|aap|karoon|kar|bhej|chahiye|kuch|mujhe)\b", re.I)
 CLAIMS_CANCELLED = re.compile(r"(?<!not )(?<!be )(?<!not been )\bcancelled\b", re.I)
 CLAIMS_ADDED = re.compile(r"\b(I've|I have|have been|has been) added\b|\bI added\b", re.I)
@@ -110,11 +110,11 @@ def reply_problems(turns: list[dict]) -> list[str]:
         )
         if CLAIMS_CANCELLED.search(turn["reply"]) and not cancelled:
             problems.append("said an order was cancelled but did not cancel it")
-        said_hindi_script = DEVANAGARI.search(turn["said"])
-        if DEVANAGARI.search(turn["reply"]) and not said_hindi_script:
-            problems.append("answered Latin letters in Devanagari")
+        said_other_alphabet = OTHER_ALPHABET.search(turn["said"])
+        if OTHER_ALPHABET.search(turn["reply"]) and not said_other_alphabet:
+            problems.append("answered Latin letters in another alphabet")
         elif HINGLISH.search(turn["reply"]) and not (
-            said_hindi_script or HINGLISH.search(turn["said"])
+            said_other_alphabet or HINGLISH.search(turn["said"])
         ):
             problems.append("answered English in Hinglish")
     return problems

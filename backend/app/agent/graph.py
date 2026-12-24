@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from app.agent import llm
 from app.agent.asking import ASK_TOOL, one_question, says_nothing_usable, why_not_ask
 from app.agent.gate import next_step
-from app.agent.honesty import false_claim
+from app.agent.honesty import false_claim, wrong_alphabet
 from app.agent.prompt import system_prompt
 from app.agent.toolbox import Toolbox, compact
 from app.config import settings
@@ -179,7 +179,8 @@ def problem_with(state: State) -> str | None:
     said = [message["content"] for message in [state["messages"][0], *turn.history]]
     results = [step["result"] for step in state["toolbox"].trace]
     known = "\n".join([*said, turn.message, *results])
-    return false_claim(state["text"], state["toolbox"], known)
+    text = state["text"]
+    return false_claim(text, state["toolbox"], known) or wrong_alphabet(text, turn.message)
 
 
 async def correct(state: State) -> State:
@@ -217,10 +218,12 @@ async def run_tools(state: State) -> State:
                 return {"text": one_question(arguments.get("question", "")), "asked": True}
         elif name not in {tool["function"]["name"] for tool in toolbox.for_model()}:
             content = "There is no such tool."
-        elif toolbox.is_substitute(arguments.get("dish_id", ""), turn.message):
+        elif name == "add_to_cart" and toolbox.is_substitute(
+            arguments.get("dish_id", ""), turn.message
+        ):
             content = (
-                "Not added. The restaurant the user named does not exist, and this one only has a "
-                "similar name. Say so and ask if it is fine."
+                "Not added. This is not what the user named: that is blocked for them or does not "
+                "exist. Say so, and offer this one as a question."
             )
         elif len(toolbox.trace) >= settings.max_tool_calls:
             content = "Too many tool calls this turn. Answer with what you have."

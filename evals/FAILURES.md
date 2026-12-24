@@ -71,6 +71,14 @@ Real failures from eval runs: what happened, why, and what I changed. Nothing is
 - **Cause:** the free tier of Gemini allows 500 requests a day for each model, and the runs of that day had used them. Groq alone allows 100 a day. This run says nothing about quality, so it is not in the README, but it showed that the live site had too little reserve.
 - **Change:** a third model with its own quota sits in between (`LLM_MODELS`). A used-up model is skipped at once. A model that is silent for 10 seconds is given up; it was 30, and one stuck call made a reply take 40 seconds.
 
+## 9. Three more from the full live run of 24 December
+
+The run (`results/2026-12-24-live-23a8a20.json`) showed 38/40 and 12/12. Intent 31 was a pass that should not have been one, so it is 37/40.
+
+- **Intent 31, answered in Chinese.** "chinese food, I am allergic to soy" got a reply in Chinese letters. The judge looked only for Hindi. Now code sends back any reply in letters the user did not use, and the judge fails it.
+- **Intent 12, a different dish was added.** Egg fried rice was blocked by the egg allergy, and Genie put Kung Pao Chicken in the cart instead of offering it. It was safe to eat and still needed a yes. The check from number 7 now covers a blocked dish too.
+- **Intent 30, found nothing.** Genie searched for "Jain" as a dish and as a cuisine. The tool description and the prompt now say that it is a diet.
+
 ## Choosing the model
 
 Eight dataset intents (1, 3, 4, 5, 6, 8, 10, 11) on the same code:

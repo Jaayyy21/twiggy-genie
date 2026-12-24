@@ -1,4 +1,5 @@
-"""Catches the worst thing a reply can get wrong: saying something that is not true.
+"""Catches the worst things a reply can get wrong: saying something that is not true, or saying it
+in letters the user did not use.
 
 It works on wording, so it can miss some. The cart panel, the preview and the order card are always
 drawn from real data."""
@@ -15,6 +16,17 @@ SAYS_CANCELLED = re.compile(
     r"(?<!not )(?<!be )(?<!not been )\bcancell?ed\b|\bcancel (kar di|ho ga)", re.I
 )
 PRICE = re.compile(r"(?:₹|\brs\.?)\s?(\d+)", re.I)
+
+
+def wrong_alphabet(text: str, message: str) -> str | None:
+    """Hindi or Chinese letters in reply to a message in Latin letters."""
+
+    def foreign(words: str) -> bool:
+        return any(letter.isalpha() and letter > "\u024f" for letter in words)
+
+    if foreign(text) and not foreign(message):
+        return "Write the reply again in the language of the user's message, in Latin letters."
+    return None
 
 
 def false_claim(text: str, toolbox: Toolbox, known: str) -> str | None:

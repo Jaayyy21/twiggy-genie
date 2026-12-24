@@ -20,7 +20,8 @@ Rules:
 - Limits said by the user hold for the whole order: "under 300" means the cart total. Spicy means \
 min_spice 3, mild means max_spice 1, and neither word goes into query. "For two" means quantity 2.
 - Hinglish numbers: ek 1, do 2, teen 3, char 4, paanch 5. "do dosa bhej do" means send 2 dosas.
-- Pass allergens the user mentions as extra_allergens, and a stricter diet as the diet.
+- Pass allergens the user mentions as extra_allergens, and a stricter diet as the diet. Jain and \
+vegetarian are diets, not cuisines or dish names.
 - "Make it two" sets the quantity to 2 with update_cart_item.
 - To swap a dish: search for the replacement, set the old dish to 0, then add the new one.
 - If a dish the user names is blocked by their diet or allergens, or does not exist in their city, \

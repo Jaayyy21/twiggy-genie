@@ -45,6 +45,8 @@ class Toolbox:
         self.said_allergens: set[str] = set()
         self._similar: dict[str, set[str]] = {}  # a name that does not exist: ids of close ones
         self._restaurant_of: dict[str, str] = {}
+        self._blocked: set[str] = set()  # queries that matched only dishes the user cannot have
+        self._found_by: dict[str, set[str]] = {}  # dish: the queries that found it
 
     def for_model(self) -> list[dict]:
         """preview_order is offered only for a cart from an earlier turn. A cart that changes in
@@ -87,20 +89,27 @@ class Toolbox:
             place_id = data["restaurant"]["restaurant_id"]
             self._restaurant_of |= {dish["dish_id"]: place_id for dish in data["dishes"]}
         if name == "search_restaurants":
+            query = (arguments.get("query") or "").lower()
             for place in data["restaurants"]:
                 for dish in place["dishes"]:
                     self._restaurant_of[dish["dish_id"]] = place["restaurant_id"]
+                    self._found_by.setdefault(dish["dish_id"], set()).add(query)
+            if query and data["hidden_dishes"] and not data["restaurants"]:
+                self._blocked.add(query)
             if data["similar_names"]:
                 close = {place["restaurant_id"] for place in data["similar_names"]}
-                self._similar[arguments["query"].lower()] = close
+                self._similar[query] = close
 
     def is_substitute(self, dish_id: str, message: str) -> bool:
-        """True if the user named a restaurant that does not exist, and this dish is from one with
-        a similar name. The user must agree to that first, in a later message."""
+        """True if the user named a restaurant that does not exist and this dish is from one with
+        a similar name, or named a dish they cannot have and this is another one. The user must
+        agree to that first, in a later message."""
+        message = message.lower()
         place = self._restaurant_of.get(dish_id)
-        return any(
-            name in message.lower() and place in similar for name, similar in self._similar.items()
-        )
+        if any(name in message and place in close for name, close in self._similar.items()):
+            return True
+        was_named = any(query and query in message for query in self._found_by.get(dish_id, ()))
+        return not was_named and any(query in message for query in self._blocked)
 
     def _remember(self, name: str, data: dict) -> None:
         if name in RETURNS_CART:

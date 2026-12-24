@@ -79,6 +79,14 @@ The run (`results/2026-12-24-live-23a8a20.json`) showed 38/40 and 12/12. Intent 
 - **Intent 12, a different dish was added.** Egg fried rice was blocked by the egg allergy, and Genie put Kung Pao Chicken in the cart instead of offering it. It was safe to eat and still needed a yes. The check from number 7 now covers a blocked dish too.
 - **Intent 30, found nothing.** Genie searched for "Jain" as a dish and as a cuisine. The tool description and the prompt now say that it is a diet.
 
+## 10. Still open: a substitute in the cart in 2 of 40 intents
+
+The final run (`results/2026-12-24-live-0fc30bb.json`) passed 38/40 and 12/12. Both misses put another dish in the cart where Genie should have offered it first. Both dishes fit the profile, and nothing was ordered, because an order still needs a yes to the preview.
+
+- **Intent 12, egg fried rice with an egg allergy:** Schezwan Fried Rice was added. The check from number 9 let it through because the search that found it, "fried rice", is part of what the user wrote.
+- **Intent 29, chicken biryani in Pune, which has none:** Butter Chicken was added. The check covers a dish that is blocked, not one that does not exist in the city.
+- **Not fixed on purpose:** the README numbers must describe the code that is live. A fix needs another full run, and that uses most of a day of the free model quota.
+
 ## Choosing the model
 
 Eight dataset intents (1, 3, 4, 5, 6, 8, 10, 11) on the same code:

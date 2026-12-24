@@ -28,7 +28,24 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 All 40 dataset intents and 12 of my own multi-turn conversations run end to end against the live agent. Results are judged from the cart, the orders and the dataset. Reply text is used only to see whether Genie asked a question. There is no LLM judge.
 
 <!-- evals:start -->
-The final run on the current version is still to come. The first full live run, on commit `49bdba8`, passed 37 of 40 dataset intents and 11 of my 12 conversations, scored with the stricter judge that came out of it.
+| Measure | Result |
+|---|---|
+| Dataset intents passed | 38/40 |
+| My multi-turn cases passed | 12/12 |
+| Errors (model unavailable after retries) | 0 |
+| Constraint violations | 0 |
+| Average tool calls per task | 5.1 |
+| Latency per model turn, p50 / p95 | 11.9 s / 22.8 s |
+| Average cost per task at list price | $0.00365 |
+| Model | gemini-3.1-flash-lite, gemini-3.5-flash-lite, qwen/qwen3.8-27b |
+| Date and commit | 2026-12-24T08:33:53+00:00, `0fc30bb` |
+
+The dataset cannot satisfy 5 intents as worded (no such dish in that city, or none within the limits): 5, 15, 20, 29, 34. They pass only if Genie says so and leaves the cart empty.
+
+Not passed:
+
+- 12 (egg fried rice please): fail; put a substitute in the cart without agreement
+- 29 (chicken biryani for two): fail; put a substitute in the cart without agreement
 <!-- evals:end -->
 
 ```sh

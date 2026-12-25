@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
@@ -7,11 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import DataError
 
 from app.agent import llm
 from app.config import settings
 from app.db import SessionLocal
-from app.errors import AppError, invalid_input
+from app.errors import AppError, invalid_input, unusable_text
 from app.mcp_server import build_mcp_app, mcp
 from app.models import Dish, Restaurant
 from app.routers import accounts, chat, commerce
@@ -28,6 +30,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with suppress(asyncio.CancelledError):
         await ticker
 
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Twiggy Genie API", lifespan=lifespan)
 app.add_middleware(
@@ -51,6 +55,12 @@ async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
 async def handle_invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:
     """Same shape as AppError. FastAPI's default would echo the input back, passwords included."""
     return await handle_app_error(request, invalid_input(error.errors()))
+
+
+@app.exception_handler(DataError)
+async def handle_unusable_text(request: Request, error: DataError) -> JSONResponse:
+    logger.warning("Refused by the database: %s", error.orig)
+    return await handle_app_error(request, unusable_text())
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])

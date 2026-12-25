@@ -193,7 +193,17 @@ async def correct(state: State) -> State:
 async def retract(state: State) -> State:
     if state["toolbox"].cart_changed:
         return {"text": "I changed your cart."}  # the preview that follows says to what
+    order = state["toolbox"].order
+    if order:
+        return {
+            "text": f"Your order from {order['restaurant_name']}: status {order['status']}, "
+            f"₹{order['total']}."
+        }
     return {"text": "Sorry, I got mixed up there. Could you say that another way?"}
+
+
+def tool_result(call: dict, content: str) -> dict:
+    return {"role": "tool", "tool_call_id": call["id"], "content": content}
 
 
 async def run_tools(state: State) -> State:
@@ -206,8 +216,10 @@ async def run_tools(state: State) -> State:
         except json.JSONDecodeError:
             arguments = None
         if not isinstance(arguments, dict):
-            content = "The arguments were not a JSON object. Try again."
-        elif name == "ask_user":
+            results.append(tool_result(call, "The arguments were not a JSON object. Try again."))
+            continue
+        toolbox.hear_limits(arguments)
+        if name == "ask_user":
             content = why_not_ask(
                 arguments.get("reason", ""),
                 turn.asked_last_turn,
@@ -229,7 +241,7 @@ async def run_tools(state: State) -> State:
             content = "Too many tool calls this turn. Answer with what you have."
         else:
             content = compact(name, await toolbox.call(name, arguments))
-        results.append({"role": "tool", "tool_call_id": call["id"], "content": content})
+        results.append(tool_result(call, content))
     return {"messages": [*state["messages"], *results]}
 
 
@@ -246,6 +258,9 @@ async def respond(state: State) -> State:
         result = await toolbox.call("preview_order", {})
         if "error" in result:
             text += f"\n\nThis cart cannot be ordered yet: {result['error']['message']}"
+    if toolbox.unsaved_limits:
+        # Heard only in a question or a refused add. A search saves them and changes nothing else.
+        await toolbox.call("search_restaurants", {"limit": 1})
     if toolbox.preview:
         text += "\n\n" + preview_text(toolbox.preview)
         get_stream_writer()({"type": "preview", "preview": toolbox.preview})

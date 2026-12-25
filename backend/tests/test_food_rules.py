@@ -86,7 +86,6 @@ def test_fish_allergy_blocks_only_seafood_in_the_real_menu(dataset):
 def test_chat_limits_can_only_tighten():
     user = User(diet="veg", allergens=["soy"])
     cart = Cart(extra_allergens=["egg"], stricter_diet="jain")
-    assert rules_for(user, cart, ["peanut"], "nonveg") == FoodRules(
-        "jain", ["egg", "peanut", "soy"]
-    )
-    assert rules_for(user, None, None, "nonveg") == FoodRules("veg", ["soy"])
+    assert rules_for(user, cart) == FoodRules("jain", ["egg", "soy"])
+    assert rules_for(user, Cart(extra_allergens=[], stricter_diet="nonveg")).diet == "veg"
+    assert rules_for(user, None) == FoodRules("veg", ["soy"])

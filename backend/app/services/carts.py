@@ -4,27 +4,21 @@ from app.errors import AppError
 from app.models import Cart, CartItem, Dish, Restaurant, User
 from app.repositories import carts as repo
 from app.repositories import catalog as catalog_repo
-from app.schemas import AddItemIn, CartLine, CartOut, FoodExtras, SetQuantityIn
+from app.schemas import AddItemIn, CartLine, CartOut, SetQuantityIn
 from app.services.catalog import restaurant_out
 from app.services.eta import eta_minutes, travel_minutes
-from app.services.food_rules import FoodRules, find_block, rules_for, strictest_diet
+from app.services.food_rules import FoodRules, find_block, find_place_block, rules_for
+from app.services.limits import tighten
 
 MAX_QUANTITY = 20
 
 
 def check_can_order(user: User, rules: FoodRules, dish: Dish, restaurant: Restaurant) -> None:
     """Every rule a dish must pass before it may be in this user's cart."""
-    if not restaurant.is_open:
+    closed = find_place_block(user, restaurant)
+    if closed:
         raise AppError(
-            "RESTAURANT_CLOSED",
-            f"{restaurant.safe_name} is closed and cannot take orders.",
-            "Search again and pick an open restaurant.",
-        )
-    if restaurant.city != user.city:
-        raise AppError(
-            "OUT_OF_CITY",
-            f"{restaurant.safe_name} is in {restaurant.city}, but you are in {user.city}.",
-            f"Pick a restaurant in {user.city}.",
+            closed.code, closed.reason, f"Search again and pick an open restaurant in {user.city}."
         )
     block = find_block(dish, rules)
     if block:
@@ -95,18 +89,6 @@ async def view(session: AsyncSession, user: User) -> CartOut:
     return await cart_out(session, user, await repo.get_active(session, user.id))
 
 
-async def tighten(session: AsyncSession, user: User, extras: FoodExtras) -> None:
-    """Save limits said in chat on the cart, so that no later call can forget them. Saved
-    before the dish is checked: a refused dish must not lose the limit."""
-    if not extras.extra_allergens and not extras.stricter_diet:
-        return
-    cart = await repo.lock_active(session, user.id)
-    cart.extra_allergens = sorted({*cart.extra_allergens, *extras.extra_allergens})
-    if extras.stricter_diet:
-        cart.stricter_diet = strictest_diet(cart.stricter_diet, extras.stricter_diet)
-    await session.commit()
-
-
 async def add_item(session: AsyncSession, user: User, data: AddItemIn) -> CartOut:
     dish_id, quantity = data.dish_id, data.quantity
     await tighten(session, user, data)
@@ -145,8 +127,8 @@ async def set_quantity(
 ) -> CartOut:
     """Set the exact quantity. Zero removes the dish, and removing is always allowed."""
     quantity = data.quantity
-    check_quantity(quantity, minimum=0)
     await tighten(session, user, data)
+    check_quantity(quantity, minimum=0)
     cart = await repo.lock_active(session, user.id)
     item = await repo.get_item(session, cart.id, dish_id)
     if item is None:

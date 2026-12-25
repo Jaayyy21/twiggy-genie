@@ -29,6 +29,16 @@ class AppError(Exception):
         }
 
 
+def unusable_text() -> AppError:
+    """For a DataError: Postgres refused a value before it ran the query."""
+    return AppError(
+        "INVALID_INPUT",
+        "The text has a character that cannot be stored, such as a null character.",
+        "Remove it and try again.",
+        http_status=422,
+    )
+
+
 def invalid_input(problems: Sequence[Mapping[str, Any]]) -> AppError:
     """Names the wrong fields. The values are left out, because they may be passwords."""
     text = "; ".join(

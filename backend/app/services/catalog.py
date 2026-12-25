@@ -21,7 +21,14 @@ from app.schemas import (
     SimilarRestaurant,
 )
 from app.services.eta import eta_minutes, travel_minutes
-from app.services.food_rules import find_block, rules_for, unverified_allergens
+from app.services.food_rules import (
+    FoodRules,
+    find_block,
+    find_place_block,
+    rules_for,
+    unverified_allergens,
+)
+from app.services.limits import tighten
 
 DISHES_PER_RESTAURANT = 5
 
@@ -71,11 +78,25 @@ async def similar_names(session: AsyncSession, city: str, name: str) -> list[Sim
     ]
 
 
+async def is_unavailable_here(
+    session: AsyncSession, city: str, query: str, rules: FoodRules
+) -> bool:
+    """True if Twiggy sells this food, but nothing in this city that the user may eat, whatever
+    the price or other filters. False for words that are no food here, such as "dinner"."""
+    rows = await repo.find_dishes(
+        session, city, SearchFilters(query=query), max_price=None, match_restaurant_name=False
+    )
+    if any(find_block(dish, rules) is None for dish, _ in rows):
+        return False
+    return await repo.is_known_food(session, query)
+
+
 async def search(session: AsyncSession, user: User, filters: SearchFilters) -> SearchOut:
+    await tighten(session, user, filters)
     city = filters.city or user.city
     max_price = filters.max_price or user.default_budget
     cart = await cart_repo.get_active(session, user.id)
-    rules = rules_for(user, cart, filters.extra_allergens, filters.stricter_diet)
+    rules = rules_for(user, cart)
     rows = await repo.find_dishes(session, city, filters, max_price, match_restaurant_name=False)
     if not rows and filters.query and len(filters.query.split()) > 1:
         # Names mislead ("Dosa Junction 7" sells desserts), so a restaurant name is tried only
@@ -112,6 +133,8 @@ async def search(session: AsyncSession, user: User, filters: SearchFilters) -> S
             await similar_names(session, city, filters.query) if filters.query and not rows else []
         ),
         hidden_dishes=dict(hidden),
+        unavailable_here=bool(filters.query and not matches)
+        and await is_unavailable_here(session, city, filters.query, rules),
         cuisines_in_city=await repo.list_cuisines(session, city),
         unverified_allergens=unverified_allergens(rules.allergens),
     )
@@ -141,13 +164,15 @@ async def restaurant_page(
 async def menu(
     session: AsyncSession, user: User, restaurant_id: str, extras: FoodExtras
 ) -> MenuOut:
+    await tighten(session, user, extras)
     restaurant = await get_restaurant(session, restaurant_id)
     travel = travel_minutes(user, restaurant)
     cart = await cart_repo.get_active(session, user.id)
-    rules = rules_for(user, cart, extras.extra_allergens, extras.stricter_diet)
+    rules = rules_for(user, cart)
+    place_block = find_place_block(user, restaurant)
     dishes = []
     for dish in await repo.list_dishes(session, restaurant_id):
-        block = find_block(dish, rules)
+        block = place_block or find_block(dish, rules)
         dishes.append(
             MenuDish(
                 **dish_out(dish).model_dump(),

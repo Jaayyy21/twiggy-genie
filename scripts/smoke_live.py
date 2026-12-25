@@ -108,9 +108,16 @@ async def allergen_said_in_chat_is_remembered(base: str) -> None:
         dishes = await user.dishes()
         dairy = next(dish for dish in dishes if "dairy" in dish["allergens"])
         safe = next(dish for dish in dishes if "dairy" not in dish["allergens"])
-        await user.call("add_to_cart", dish_id=safe["dish_id"], extra_allergens=["milk"])
+        # Said only while searching, and never repeated.
+        await user.call("search_restaurants", extra_allergens=["milk"])
         refused = await user.call("add_to_cart", dish_id=dairy["dish_id"])
         assert refused["code"] == "ALLERGEN_BLOCKED"
+        await user.call("add_to_cart", dish_id=safe["dish_id"])
+        confirmation_id = (await user.call("preview_order"))["confirmation_id"]
+        blocker = next((a for a in safe["allergens"]), "mustard")
+        await user.call("get_menu", restaurant_id="R001", extra_allergens=[blocker])
+        refused = await user.call("place_order", confirmation_id=confirmation_id)
+        assert refused["code"].startswith("ALLERGEN_") and await user.has_no_order()
 
 
 async def unknown_allergen_is_not_ignored(base: str) -> None:

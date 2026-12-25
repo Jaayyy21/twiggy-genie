@@ -9,7 +9,7 @@ from sqlalchemy import func, update
 
 from app.agent import llm
 from app.agent.asking import one_question, says_nothing_usable, why_not_ask
-from app.agent.gate import NO_WORDS, YES_WORDS, is_only, next_step
+from app.agent.gate import is_no, is_yes, next_step
 from app.config import settings
 from app.models import OrderPreview
 
@@ -269,23 +269,25 @@ async def test_descriptions_never_reach_the_model(login_as, script, say, dataset
 
 
 @pytest.mark.parametrize(
-    "message", ["yes", "Yes!", "ok", "haan ji", "Haan, order kar do", "go ahead please", "हाँ", "👍"]
-)
+    "message", ["yes", "Yes!", "ok", "haan ji", "Haan, order kar do", "go ahead please", "हाँ", "👍",
+     "👍🏽", "yes 🙏", "haan haan", "ha", "ok, thank you"],
+)  # fmt: skip
 def test_clear_yes(message):
-    assert is_only(message, YES_WORDS)
+    assert is_yes(message)
 
 
 @pytest.mark.parametrize(
     "message",
     ["yes, but make it two", "yes?", "not yet", "ok what about dessert", "please", "",
-     "don't order", "yes and add a dessert", "haan mat karo", "order 2", "maybe"],
+     "don't order", "yes and add a dessert", "haan mat karo", "order 2", "maybe",
+     "ha ha", "Ha ha ha!", "ok 👎", "👎", "yes 🙅", "yes 😂", "ok actually", "actually yes"],
 )  # fmt: skip
 def test_not_a_clear_yes(message):
-    assert not is_only(message, YES_WORDS)
+    assert not is_yes(message)
 
 
 def test_clear_no_and_gate():
-    assert is_only("no thanks", NO_WORDS) and is_only("actually, cancel", NO_WORDS)
+    assert is_no("no thanks") and is_no("actually, cancel") and not is_no("no 👍 yes")
     assert next_step("yes", None, None) == "decide"
     assert next_step("yes", None, "p1") == "confirm"
     assert next_step("", "p1", "p1") == "confirm"
@@ -440,3 +442,130 @@ async def test_a_reply_in_another_alphabet_is_sent_back(login_as, script, say):
     assert (await say(headers, "chinese food"))["done"]["text"] == "Sorry, nothing found."
     script("\u0928\u092e\u0938\u094d\u0924\u0947")
     assert not (await say(headers, "\u0928\u092e\u0938\u094d\u0924\u0947"))["done"]["failed"]
+
+
+async def test_an_allergen_said_in_one_turn_holds_in_the_next(client, login_as, pick, script, say):
+    headers = await login_as()
+    script([tool("search_restaurants", extra_allergens=["dairy"])], "I found a few. Which one?")
+    await say(headers, "south indian food, no dairy")
+    add = [tool("add_to_cart", dish_id=pick(allergens=["dairy"])["id"])]  # the model forgot
+    seen = script(add, "That one has dairy.")
+    assert "preview" not in await say(headers, "the second one")
+    assert "ALLERGEN_BLOCKED" in seen[-1]["messages"][-1]["content"]
+    assert "no dairy" in seen[0]["messages"][0]["content"]  # and it is told
+
+
+@pytest.mark.parametrize("how", ["ask_user", "refused substitute"])
+async def test_a_limit_is_saved_even_if_its_call_never_reached_the_server(
+    client, login_as, pick, script, say, how
+):
+    headers = await login_as(city="Pune")
+    limits = {"extra_allergens": ["dairy"], "stricter_diet": "veg"}
+    if how == "ask_user":
+        script([tool("ask_user", question="Sweet or spicy?", reason="nothing_usable", **limits)])
+    else:
+        script(
+            [tool("search_restaurants", query="chicken biryani")],
+            [tool("add_to_cart", dish_id=pick(city="Pune")["id"], **limits)],
+            "There is no chicken biryani here. Is something else fine?",
+        )
+    await say(headers, "chicken biryani, no dairy, all veg")
+    cart = (await client.get("/api/cart", headers=headers)).json()
+    assert cart["extra_allergens"] == ["dairy"] and cart["stricter_diet"] == "veg"
+
+
+async def test_an_allergen_given_as_plain_text_is_not_split_into_letters(
+    client, login_as, script, say
+):
+    headers = await login_as()
+    script([tool("search_restaurants", extra_allergens="peanut")], "Which one?")
+    await say(headers, "no peanut")
+    cart = (await client.get("/api/cart", headers=headers)).json()
+    assert cart["extra_allergens"] == ["peanut"]
+
+
+@pytest.fixture
+def ordered(client, login_as, pick, script, say):
+    """A user who has just ordered one dish through the chat."""
+
+    async def order() -> dict:
+        headers = await login_as()
+        script([tool("add_to_cart", dish_id=pick()["id"])], "I added it.")
+        await say(headers, "dosa")
+        await say(headers, "yes")
+        return headers
+
+    return order
+
+
+async def test_looking_at_an_order_does_not_allow_saying_it_was_cancelled(
+    client, ordered, script, say
+):
+    headers = await ordered()
+    [order] = await orders_of(client, headers)
+    script(
+        [tool("track_order")],
+        "I've cancelled your order.",
+        [tool("cancel_order", order_id=order["order_id"])],
+        "I've cancelled your order.",
+    )
+    turn = await say(headers, "actually cancel it")
+    assert "cancelled" in turn["done"]["text"]
+    assert [o["status"] for o in await orders_of(client, headers)] == ["CANCELLED"]
+
+
+async def test_a_stubborn_false_cancel_is_replaced_by_the_real_status(client, ordered, script, say):
+    headers = await ordered()
+    script([tool("track_order")], "I've cancelled it.", "Your order is cancelled.")
+    text = (await say(headers, "actually cancel it"))["done"]["text"]
+    assert "cancelled" not in text.lower() and "PLACED" in text
+
+
+async def test_where_is_my_order_gets_a_straight_answer(ordered, script, say):
+    headers = await ordered()
+    answer = "Your order has been placed and is waiting for the restaurant."
+    script([tool("track_order")], answer)
+    assert (await say(headers, "where is my order?"))["done"]["text"] == answer
+    # Still not allowed: claiming a new order.
+    script([tool("track_order")], "I've ordered a dosa for you!", "I placed it!")
+    assert "ordered a dosa" not in (await say(headers, "a dosa"))["done"]["text"]
+
+
+@pytest.mark.parametrize("text", ["It hasn't been cancelled.", "It isn't cancelled yet."])
+async def test_saying_that_nothing_was_cancelled_is_fine(ordered, script, say, text):
+    headers = await ordered()
+    script([tool("track_order")], text)
+    assert (await say(headers, "did you cancel it?"))["done"]["text"] == text
+
+
+@pytest.mark.parametrize(
+    "message, profile, searches",
+    [  # the two misses of the eval run of 24 December, with the searches the model really made
+        ("egg fried rice please", {"city": "Chennai", "allergens": ["egg"]},
+         ["egg fried rice", "fried rice"]),
+        ("chicken biryani for two", {"city": "Pune"}, ["chicken biryani", "biryani", "chicken"]),
+    ],
+)  # fmt: skip
+async def test_eval_misses_12_and_29(client, login_as, script, say, message, profile, searches):
+    headers = await login_as(**profile)
+    page = await client.get("/api/restaurants", params={"query": searches[-1]}, headers=headers)
+    dish = page.json()["restaurants"][0]["dishes"][0]["dish_id"]
+    script(
+        *[[tool("search_restaurants", query=query)] for query in searches],
+        [tool("add_to_cart", dish_id=dish)],
+        "That is not possible. Is this one fine?",
+    )
+    assert "preview" not in await say(headers, message)
+    script([tool("add_to_cart", dish_id=dish)], "I added it.")
+    assert "preview" in await say(headers, "sure, that one")
+
+
+@pytest.mark.parametrize("word", ["dinner", "food"])
+async def test_a_word_that_is_no_dish_does_not_block_the_pick(login_as, pick, script, say, word):
+    headers = await login_as()
+    script(
+        [tool("search_restaurants", query=word)],
+        [tool("add_to_cart", dish_id=pick()["id"])],
+        "I added it.",
+    )
+    assert "preview" in await say(headers, f"{word} under 350")

@@ -1,4 +1,4 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Dish, Restaurant
@@ -32,6 +32,30 @@ async def list_restaurants(session: AsyncSession, city: str) -> list[Restaurant]
     return list(rows)
 
 
+def matches_food(query: str) -> ColumnElement[bool]:
+    """Every word is in the dish name or the cuisine."""
+    return and_(
+        *(
+            or_(
+                Dish.name.icontains(word, autoescape=True),
+                Restaurant.cuisine.icontains(word, autoescape=True),
+            )
+            for word in query.split()
+        )
+    )
+
+
+async def is_known_food(session: AsyncSession, query: str) -> bool:
+    """Does any restaurant in any city sell this?"""
+    found = await session.scalar(
+        select(Dish.id)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(matches_food(query))
+        .limit(1)
+    )
+    return found is not None
+
+
 async def find_dishes(
     session: AsyncSession,
     city: str,
@@ -61,11 +85,5 @@ async def find_dishes(
     if filters.query and match_restaurant_name:
         statement = statement.where(Restaurant.name.icontains(filters.query, autoescape=True))
     elif filters.query:
-        for word in filters.query.split():
-            statement = statement.where(
-                or_(
-                    Dish.name.icontains(word, autoescape=True),
-                    Restaurant.cuisine.icontains(word, autoescape=True),
-                )
-            )
+        statement = statement.where(matches_food(filters.query))
     return [(dish, restaurant) for dish, restaurant in await session.execute(statement)]

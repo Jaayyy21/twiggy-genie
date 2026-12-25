@@ -18,6 +18,7 @@ from app.schemas import CartOut, FoodExtras, OrderOut, PreviewOut
 from app.services import carts
 from app.services.eta import eta_minutes, travel_minutes
 from app.services.food_rules import rules_for
+from app.services.limits import tighten
 from app.services.orders import order_out, order_timeline
 from app.ticker import order_placed
 
@@ -64,7 +65,7 @@ def cart_total(rows: list[tuple[CartItem, Dish]]) -> int:
 
 
 async def preview(session: AsyncSession, user: User, extras: FoodExtras) -> PreviewOut:
-    await carts.tighten(session, user, extras)
+    await tighten(session, user, extras)
     cart, restaurant, rows = await load_valid_cart(session, user)
     total = cart_total(rows)
     record = new_preview(user, cart, hash_cart(user, restaurant, rows), total, step=1)

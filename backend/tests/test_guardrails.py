@@ -162,3 +162,84 @@ async def test_profile_change_is_caught_at_preview_and_at_place(
     placed = await call(headers, "place_order", confirmation_id=preview["confirmation_id"])
     assert placed["code"] == code
     assert (await call(headers, "preview_order"))["code"] == code
+
+
+# Every tool that accepts a limit, called in a way that adds nothing to the cart.
+LIMIT_CALLS = [
+    ("search_restaurants", {"query": "dosa"}, "diet"),
+    ("get_menu", {"restaurant_id": "R001"}, "stricter_diet"),
+    ("get_menu", {"restaurant_id": "R000"}, "stricter_diet"),  # no such restaurant
+    ("add_to_cart", {"dish_id": "D0000"}, "stricter_diet"),  # no such dish
+    ("update_cart_item", {"dish_id": "D0000", "quantity": 1}, "stricter_diet"),
+    ("update_cart_item", {"dish_id": "D0000", "quantity": 99}, "stricter_diet"),
+    ("preview_order", {}, "stricter_diet"),  # the cart is empty
+]
+
+
+@pytest.mark.parametrize("tool, arguments, diet_name", LIMIT_CALLS)
+async def test_a_limit_given_to_any_tool_holds_for_every_later_one(
+    call, login_as, pick, tool, arguments, diet_name
+):
+    headers = await login_as()
+    limits = {"extra_allergens": ["milk"], diet_name: "veg"}
+    await call(headers, tool, **arguments, **limits)
+    cart = await call(headers, "view_cart")
+    assert cart["extra_allergens"] == ["dairy"] and cart["stricter_diet"] == "veg"
+    dairy, chicken = pick(allergens=["dairy"], veg_type="veg"), pick(veg_type="nonveg")
+    assert (await call(headers, "add_to_cart", dish_id=dairy["id"]))["code"] == "ALLERGEN_BLOCKED"
+    assert (await call(headers, "add_to_cart", dish_id=chicken["id"]))["code"] in (
+        "ALLERGEN_BLOCKED",
+        "DIET_BLOCKED",
+    )
+
+
+@pytest.mark.parametrize("tool", ["search_restaurants", "get_menu"])
+async def test_a_limit_said_after_adding_stops_update_preview_and_place(call, login_as, pick, tool):
+    headers = await login_as()
+    dish = pick(allergens=["dairy"])
+    await call(headers, "add_to_cart", dish_id=dish["id"])
+    confirmation_id = (await call(headers, "preview_order"))["confirmation_id"]
+    arguments = {"restaurant_id": dish["restaurant_id"]} if tool == "get_menu" else {}
+    await call(headers, tool, **arguments, extra_allergens=["dairy"])
+    for step, arguments in (
+        ("update_cart_item", {"dish_id": dish["id"], "quantity": 2}),
+        ("preview_order", {}),
+        ("place_order", {"confirmation_id": confirmation_id}),
+    ):
+        assert (await call(headers, step, **arguments))["code"] == "ALLERGEN_BLOCKED", step
+
+
+async def test_limits_only_tighten_and_end_with_the_cart(call, login_as, pick):
+    headers = await login_as()
+    await call(headers, "search_restaurants", extra_allergens=["dairy"], diet="veg")
+    await call(headers, "search_restaurants", extra_allergens=["peanut"], diet="nonveg")
+    await call(headers, "search_restaurants")
+    safe = pick(allergens=[], veg_type="veg")
+    await call(headers, "add_to_cart", dish_id=safe["id"])
+    cart = await call(headers, "update_cart_item", dish_id=safe["id"], quantity=0)
+    assert cart["extra_allergens"] == ["dairy", "peanut"] and cart["stricter_diet"] == "veg"
+
+    await call(headers, "add_to_cart", dish_id=safe["id"])
+    preview = await call(headers, "preview_order")
+    await call(headers, "place_order", confirmation_id=preview["confirmation_id"])
+    cart = await call(headers, "view_cart")
+    assert cart["extra_allergens"] == [] and cart["stricter_diet"] is None
+
+    await call(headers, "get_menu", restaurant_id="R001", stricter_diet="jain")
+    assert (await call(headers, "clear_cart"))["stricter_diet"] is None
+
+
+async def test_saying_there_is_no_allergy_does_not_block_everything(call, login_as):
+    headers = await login_as()
+    for words in ("N/A", "no allergies", "None known"):
+        await call(headers, "search_restaurants", extra_allergens=[words])
+    assert (await call(headers, "view_cart"))["extra_allergens"] == []
+
+
+@pytest.mark.parametrize(
+    "place, reason", [({"is_open": False}, "closed"), ({"city": "Pune"}, "in Pune")]
+)
+async def test_a_menu_you_cannot_order_from_allows_nothing(call, login_as, pick, place, reason):
+    menu = await call(await login_as(), "get_menu", restaurant_id=pick(**place)["restaurant_id"])
+    assert not any(dish["allowed"] for dish in menu["dishes"])
+    assert all(reason in dish["blocked_reason"] for dish in menu["dishes"])

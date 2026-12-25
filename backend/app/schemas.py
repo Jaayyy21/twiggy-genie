@@ -182,6 +182,8 @@ class SearchOut(BaseModel):
     total_restaurants: int
     similar_names: list[SimilarRestaurant]
     hidden_dishes: dict[str, int]
+    # The query names food Twiggy sells, but none in this city that this user may eat.
+    unavailable_here: bool
     cuisines_in_city: list[str]
     unverified_allergens: list[str]
 

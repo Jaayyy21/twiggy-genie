@@ -9,11 +9,12 @@ import re
 from app.agent.toolbox import Toolbox
 
 SAYS_ADDED = re.compile(r"\b(i|have|has|been|i've)\s+(\w+\s+)?added\b|\badd kar di", re.I)
-SAYS_ORDERED = re.compile(
-    r"\border (is|has been|was) placed\b|\bi('ve| have)? (placed|ordered)\b", re.I
-)
+I_ORDERED = re.compile(r"\bi('ve| have)? (just )?(placed|ordered)\b", re.I)
+ORDER_IS_PLACED = re.compile(r"\border (is|has been|was) placed\b", re.I)
 SAYS_CANCELLED = re.compile(
-    r"(?<!not )(?<!be )(?<!not been )\bcancell?ed\b|\bcancel (kar di|ho ga)", re.I
+    r"(?<!not )(?<!n't )(?<!be )(?<!not been )(?<!n't been )\bcancell?ed\b"
+    r"|\bcancel (kar di|ho ga)",
+    re.I,
 )
 PRICE = re.compile(r"(?:₹|\brs\.?)\s?(\d+)", re.I)
 
@@ -38,12 +39,19 @@ def false_claim(text: str, toolbox: Toolbox, known: str) -> str | None:
             "Your reply says a dish was added, but the cart did not change in this turn. Do not "
             "change it now. Write the reply again and offer the dish as a question."
         )
-    if SAYS_ORDERED.search(text):
-        return "Nothing was ordered in this turn, and you cannot order. Write the reply again."
-    if SAYS_CANCELLED.search(text) and not done & {"cancel_order", "track_order"}:
+    # "Your order has been placed" is a true answer to "where is my order?". With dishes in the
+    # cart it could be read as being about them, so then it is not accepted.
+    about_an_earlier_order = "track_order" in done and not toolbox.cart.get("items")
+    if I_ORDERED.search(text) or (ORDER_IS_PLACED.search(text) and not about_an_earlier_order):
         return (
-            "Your reply says an order was cancelled, but no tool did or showed that in this turn. "
-            "If the user asked to cancel, call cancel_order now. Otherwise write the reply again."
+            "Nothing was ordered in this turn, and you cannot order. If the user asks about an "
+            "earlier order, call track_order and tell its status. Write the reply again."
+        )
+    if SAYS_CANCELLED.search(text) and "cancel_order" not in done:
+        return (
+            "Your reply says an order was cancelled, but cancel_order did not do that in this "
+            "turn. If the user asked to cancel, call cancel_order now. Otherwise write the reply "
+            "again without that."
         )
     known_numbers = set(re.findall(r"\d+", known.replace(",", "")))
     for price in PRICE.findall(text.replace(",", "")):

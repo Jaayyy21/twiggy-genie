@@ -43,7 +43,7 @@ async def test_tools_have_typed_schemas_and_never_ask_for_identity(mcp_url, logi
     assert tools["place_order"].input_schema["required"] == ["confirmation_id"]
     assert tools["get_menu"].input_schema["required"] == ["restaurant_id"]
     assert tools["add_to_cart"].input_schema["required"] == ["dish_id"]
-    assert tools["search_restaurants"].annotations.read_only_hint
+    assert tools["view_cart"].annotations.read_only_hint
     assert tools["place_order"].annotations.destructive_hint
 
 
@@ -208,3 +208,50 @@ async def test_wrong_arguments_get_a_structured_error(call, login_as):
     too_many = await call(headers, "search_restaurants", limit=99)
     assert too_many["code"] == "INVALID_INPUT"
     assert (await call(headers, "preview_order"))["code"] == "CART_EMPTY"
+
+
+async def test_instructions_promise_only_what_the_code_enforces(mcp_url, login_as):
+    async with httpx2.AsyncClient(headers=await login_as()) as http:
+        async with Client(streamable_http_client(mcp_url, http_client=http)) as client:
+            instructions = " ".join(client.instructions.split())
+    assert "budget come from the user's profile and are always enforced" not in instructions
+    assert "budget only warns" in instructions
+
+
+NULL_CALLS = [
+    ("search_restaurants", {"query": "do\0sa"}),
+    ("search_restaurants", {"cuisine": "\0"}),
+    ("get_menu", {"restaurant_id": "R001\0"}),
+    ("add_to_cart", {"dish_id": "D0001\0"}),
+    ("place_order", {"confirmation_id": "\0"}),
+]
+
+
+@pytest.mark.parametrize("tool, arguments", NULL_CALLS)
+async def test_a_null_character_gets_a_clear_message(call, login_as, tool, arguments):
+    refused = await call(await login_as(), tool, **arguments)
+    assert refused["code"] == "INVALID_INPUT" and "null character" in refused["message"]
+
+
+async def test_a_null_character_over_rest(client, login_as):
+    headers = await login_as()
+    found = await client.get("/api/restaurants", params={"query": "\0"}, headers=headers)
+    renamed = await client.patch("/api/profile", json={"name": "a\0b"}, headers=headers)
+    chat = await client.post("/api/chat", json={"message": "hi\0"}, headers=headers)
+    for response in (found, renamed, chat):
+        assert response.status_code == 422
+        assert "null character" in response.json()["error"]["message"]
+
+
+async def test_search_says_if_known_food_is_unavailable_here(call, login_as):
+    pune = await login_as(city="Pune")
+
+    async def unavailable(headers, **filters):
+        return (await call(headers, "search_restaurants", **filters))["unavailable_here"]
+
+    assert await unavailable(pune, query="chicken biryani")  # sold in other cities only
+    assert not await unavailable(pune, query="dinner")  # not a food Twiggy knows
+    assert not await unavailable(pune, query="dosa")
+    assert not await unavailable(pune, query="dosa", max_price=1)  # only the filter hides it
+    allergic = await login_as(city="Chennai", allergens=["egg"])
+    assert await unavailable(allergic, query="egg fried rice")

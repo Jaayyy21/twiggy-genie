@@ -7,6 +7,8 @@ is not there ("make it two" with an empty cart). Never ask twice in a row."""
 
 import re
 
+from app.vocabulary import DIETS_BY_STRICTNESS
+
 # Words that say nothing about which food. Hinglish included.
 VAGUE_WORDS = set(
     "a an the i am im me my we us you to for of and is it some something anything nice good tasty "
@@ -31,6 +33,16 @@ ASK_TOOL = {
             "properties": {
                 "question": {"type": "string"},
                 "reason": {"type": "string", "enum": ["nothing_usable", "missing_target"]},
+                "extra_allergens": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Allergens the user mentioned, if any",
+                },
+                "stricter_diet": {
+                    "type": "string",
+                    "enum": list(DIETS_BY_STRICTNESS),
+                    "description": "A stricter diet the user mentioned, if any",
+                },
             },
             "required": ["question", "reason"],
         },

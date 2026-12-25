@@ -61,7 +61,9 @@ ALLERGEN_SYNONYMS = {
     "crustacean": ("shellfish",),
     "seafood": ("shellfish", "fish"),
 }
-NO_ALLERGEN_WORDS = {"", "none", "no", "nil"}
+NO_ALLERGEN_WORDS = {
+    "", "none", "no", "nil", "na", "n/a", "no_allergy", "no_allergies", "none_known",
+}  # fmt: skip
 
 
 def normalise_city(value: object) -> object:

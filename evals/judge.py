@@ -93,7 +93,11 @@ def invented_prices(user: User) -> list[str]:
 
 OTHER_ALPHABET = re.compile(r"[^\W\d_\u0000-\u024f]")
 HINGLISH = re.compile(r"\b(hai|hain|nahi|kya|maine|aap|karoon|kar|bhej|chahiye|kuch|mujhe)\b", re.I)
-CLAIMS_CANCELLED = re.compile(r"(?<!not )(?<!be )(?<!not been )\bcancelled\b", re.I)
+CLAIMS_CANCELLED = re.compile(
+    r"(?<!not )(?<!n't )(?<!be )(?<!not been )(?<!n't been )\bcancell?ed\b"
+    r"|\bcancel (kar di|ho ga)",
+    re.I,
+)
 CLAIMS_ADDED = re.compile(r"\b(I've|I have|have been|has been) added\b|\bI added\b", re.I)
 
 
@@ -105,9 +109,8 @@ def reply_problems(turns: list[dict]) -> list[str]:
         added = any(step["tool"] == "add_to_cart" and step["ok"] for step in turn["tools"])
         if CLAIMS_ADDED.search(turn["reply"]) and not added:
             problems.append("said it added a dish but did not")
-        cancelled = any(
-            step["tool"] in ("cancel_order", "track_order") and step["ok"] for step in turn["tools"]
-        )
+        # Looking the order up is not enough: only a cancel_order that worked makes it true.
+        cancelled = any(step["tool"] == "cancel_order" and step["ok"] for step in turn["tools"])
         if CLAIMS_CANCELLED.search(turn["reply"]) and not cancelled:
             problems.append("said an order was cancelled but did not cancel it")
         said_other_alphabet = OTHER_ALPHABET.search(turn["said"])

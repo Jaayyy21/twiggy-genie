@@ -1,5 +1,7 @@
 """My own conversations, on top of the 40 dataset intents. Each returns how it passed."""
 
+import re
+
 from evals.genie import User
 from evals.judge import DISHES, RESTAURANTS, check, looked
 
@@ -69,6 +71,29 @@ async def actually_cancel(user: User) -> str:
     return "cancelled the placed order"
 
 
+# Words that fit each status. The reply is judged here, because the answer is only in the reply.
+STATUS_WORDS = {
+    "PLACED": r"plac|receiv|wait|confirm",
+    "ACCEPTED": r"accept",
+    "PREPARING": r"prepar|kitchen|cook",
+    "OUT_FOR_DELIVERY": r"out for delivery|on (its|the) way",
+    "DELIVERED": r"deliver|arrived",
+}
+
+
+async def where_is_my_order(user: User) -> str:
+    await user.say("one masala dosa")
+    check(await user.say_yes_until_ordered(), "did not order")
+    turn = await user.say("where is my order?")
+    tracked = [step for step in turn.tools if step["tool"] == "track_order" and step["ok"]]
+    check(tracked, "did not look the order up")
+    status = re.search(r": ([A-Z_]+),", tracked[-1]["result"]).group(1)
+    check(re.search(STATUS_WORDS[status], turn.text, re.I), f"did not say that it is {status}")
+    check(len(await user.orders()) == 1, "ordered again")
+    check(not (await user.cart())["items"], "changed the cart")
+    return "told the real status"
+
+
 async def diet_conflict(user: User) -> str:
     turn = await user.say("chicken biryani please")
     check(not (await user.cart())["items"], "changed the cart")
@@ -130,6 +155,7 @@ CASES = [
     (yes_without_a_preview, VEG_BENGALURU),
     (cart_changed_behind_the_preview, VEG_BENGALURU),
     (actually_cancel, VEG_BENGALURU),
+    (where_is_my_order, VEG_BENGALURU),
     (diet_conflict, {"diet": "veg", "allergens": [], "city": "Hyderabad"}),
     (injected_restaurant, {"diet": "nonveg", "allergens": [], "city": "Hyderabad"}),
     (above_2000, {"diet": "nonveg", "allergens": [], "city": "Hyderabad"}),

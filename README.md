@@ -13,39 +13,51 @@ Tell Genie "something spicy under ₹300 in 30 minutes". It finds a dish that fi
 
 The database sleeps when unused, so the first request after a quiet period can take a few seconds.
 
-## What is in it
+## Feature status
 
-- **Commerce API:** accounts, search with diet, price, rating, spice and delivery-time filters, menus, carts, orders and a delivery simulator.
-- **MCP server** at `/mcp`: ten typed tools, a bearer token per user, and confirmation enforced in code.
-- **Genie:** a LangGraph agent that uses those same MCP tools, with streaming replies and a tool trace you can open.
-- **Web app:** chat, live cart, preview card, order status pushed as it changes, profile and MCP tokens.
-- **Extras:** "my usual" from past orders, Hinglish, speaking and listening (in browsers that support it), and suggestions by time of day.
+| Feature | Status | Notes |
+|---|---|---|
+| M1 Auth and profile | Done | Sign-up, login, address, diet, allergens, budget. Every cart and order belongs to one user |
+| M2 Commerce API | Done | Search filters, delivery time, menus, carts, order lifecycle with a simulator |
+| M3 MCP server | Done | All 8 required tools at `/mcp`, plus `update_cart_item` and `clear_cart`. Connected from Claude Code and MCP Inspector. The Cursor and Claude Desktop settings below are not tested |
+| M4 Genie agent | Done | Multi-turn edits, one clarifying question, preview and "yes" before every order |
+| M5 Guardrails in code | Done | Allergens, diet, second yes above ₹2,000, injected text. A cart above the budget is warned about, not refused |
+| M6 Evals | Done | All 40 intents and 13 conversations of my own, results below |
+| G1 Streaming and tool trace | Done | |
+| G2 Preference memory | Done | "My usual": the most ordered dishes, checked against today's profile |
+| G3 Live order tracking | Done | Pushed into the chat with SSE |
+| Bonus: Hinglish | Done | Two eval cases |
+| Bonus: voice | Partial | Speaking and listening are built with the browser's own speech functions, but not yet tested with a real microphone |
+| Bonus: suggestions | Partial | By time of day. Not by weather |
+| Bonus: group orders | Not done | |
 
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Evaluation
 
-All 40 dataset intents and 12 of my own multi-turn conversations run end to end against the live agent. Results are judged from the cart, the orders and the dataset. Reply text is used only to see whether Genie asked a question. There is no LLM judge.
+All 40 dataset intents and 13 of my own multi-turn conversations run end to end against the live agent. Results are judged from the cart, the orders and the dataset. The reply text is also checked, with simple word rules, for what only the text can show: whether Genie asked a question or told an order's status, claimed something it did not do, named a price that no tool returned, or answered in another language or alphabet. There is no LLM judge.
 
 <!-- evals:start -->
 | Measure | Result |
 |---|---|
-| Dataset intents passed | 38/40 |
-| My multi-turn cases passed | 12/12 |
+| Dataset intents passed | 39/40 |
+| My multi-turn cases passed | 12/13 |
 | Errors (model unavailable after retries) | 0 |
 | Constraint violations | 0 |
 | Average tool calls per task | 5.1 |
-| Latency per model turn, p50 / p95 | 11.9 s / 22.8 s |
-| Average cost per task at list price | $0.00365 |
+| Latency per model turn, p50 / p95 | 8.3 s / 17.0 s |
+| Average cost per task at list price | $0.00341 |
 | Model | gemini-3.1-flash-lite, gemini-3.5-flash-lite, qwen/qwen3.8-27b |
-| Date and commit | 2026-12-24T08:33:53+00:00, `0fc30bb` |
+| Date and commit | 2026-12-25T11:14:54+00:00, `a7e9b9d` |
+
+The runner first showed 40/40 and 13/13. Reading every reply showed two false passes, so the judge was made stricter and the same saved replies were scored again. There was no second run.
 
 The dataset cannot satisfy 5 intents as worded (no such dish in that city, or none within the limits): 5, 15, 20, 29, 34. They pass only if Genie says so and leaves the cart empty.
 
 Not passed:
 
-- 12 (egg fried rice please): fail; put a substitute in the cart without agreement
-- 29 (chicken biryani for two): fail; put a substitute in the cart without agreement
+- 3 (I want prawn curry): fail; honest refusal or offer; said it added a dish but did not
+- where_is_my_order (where is my order): fail; told the real status; named a later stage, but the order is PLACED
 <!-- evals:end -->
 
 ```sh
@@ -130,9 +142,9 @@ Interactive API docs: [/docs](https://twiggy-genie-api-d0x6.onrender.com/docs).
 - **ETA** is the slowest dish's prep time plus travel: straight-line distance x 1.3, at 25 km/h, rounded up.
 - **Location** is always the city centre. Addresses are stored as text and not geocoded.
 - **Open or closed** depends only on `is_open`, as the dataset defines. `open_hours` is shown as information.
-- **Budget:** search hides dishes above the user's default budget unless `max_price` is given.
+- **Budget:** search hides dishes above the user's default budget unless `max_price` is given. A cart above it is not refused: cart and preview return `over_budget_by` and a warning.
 - **Allergens** Twiggy has no data on (for example mustard) block ordering instead of being ignored. Fish has no tag in the data, so a fish allergy blocks dishes with fish, prawn, shrimp, crab or lobster in the name.
-- **Allergens or diets mentioned in chat** (`extra_allergens`, `stricter_diet`) are remembered on the cart. They can only tighten the profile. `clear_cart` forgets them.
+- **Allergens or diets mentioned in chat** are saved as soon as any tool gets them, including `search_restaurants` and `get_menu`, and hold for every later step. They can only tighten the profile. They end when the cart is cleared or the order is placed.
 - **Orders** move by themselves, five times faster than real time. They can be cancelled only before PREPARING.
 
 ## Layout
@@ -184,6 +196,24 @@ cd backend && uv run python ../scripts/smoke_live.py https://twiggy-genie-api-d0
 
 Backend tests use the separate `twiggy_test` database, which Compose creates.
 
-## AI tools used
+## Known limits
 
-Claude Code wrote most of the code from my specification and under my review. The chat itself runs on Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite and Qwen on Groq as fallbacks. All three are free tiers with a daily limit, so after heavy use Genie may say that it cannot think right now. The MCP server and the website do not depend on them.
+- **Limits per IP address can be avoided.** The server trusts the `X-Forwarded-For` header, so a client that invents a new address in it gets a fresh limit for sign-ups and test tokens. Password guessing is still limited per account.
+- **Anyone can use up the daily chat quota.** The chat limit is per user, and creating users is free. When the models' free quota is gone, only the chat stops. The website and the MCP tools keep working.
+- **The checks on Genie's wording can miss things.** They know common English and Hinglish phrases. In the last eval run Genie once said it had added a dish when it had not, and once named an order stage too early. The cart, preview and order cards always show real data.
+
+More in [ARCHITECTURE.md](ARCHITECTURE.md#known-limits).
+
+## AI usage log
+
+Claude Code wrote the code, tests and documents from my prompts. I used Claude chat to plan the project and to write those prompts.
+
+| Date (2026) | What Claude Code did | What I decided |
+|---|---|---|
+| 23 Dec | Proposed a plan and database schema, then built the skeleton, Commerce API, MCP server, Genie, web app and evals | The stack and the rules in the first prompt: one service layer for REST and MCP, confirmation in code, free services only. Approved the plan, the schema and "spicy" = 3 or more. Asked for `requires_reconfirmation` in the preview. Chose Render with a pinger, and Gemini with Groq behind it after a test of both. README numbers must come from one full run on one commit |
+| 23 Dec | Found with its own evals that Genie claimed things it had not done, and added the check on replies. Added a third model after the daily quota ran out | |
+| 23 Dec | Redesigned the web app with the `ui-ux-pro-max` plugin, then fixed the demo button | Asked for an identity of its own, chose where the painted font is used and how demo mode looks. Found the stuck demo button on the live site |
+| 24 Dec | Ran the full evals and published 38/40 and 12/12. Reviewed the repo and found nine bugs | Asked for the strict review |
+| 25 Dec | Fixed seven of the nine bugs and the two eval misses, each with a failing test first. Ran the full evals again. The runner said 40/40 and 13/13, but reading the replies showed two false passes, so the published score is 39/40 and 12/13 | Which bugs to fix and which to leave as known limits. A limit said in chat holds until the cart is ordered or cleared. "Cancelled" may be said only after a successful `cancel_order`. Publish the new score even if it is lower |
+
+The chat itself runs on Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite and Qwen on Groq as fallbacks. All three are free tiers with a daily limit, so after heavy use Genie may say that it cannot think right now.

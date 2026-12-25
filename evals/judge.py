@@ -98,7 +98,11 @@ CLAIMS_CANCELLED = re.compile(
     r"|\bcancel (kar di|ho ga)",
     re.I,
 )
-CLAIMS_ADDED = re.compile(r"\b(I've|I have|have been|has been) added\b|\bI added\b", re.I)
+CLAIMS_ADDED = re.compile(
+    r"\b(I've|I have|have been|has been) (\w+ )?added\b|\bI (\w+ )?added\b"
+    r"|\badded (it|this|that|them) to (your|the) cart\b",
+    re.I,
+)
 
 
 def reply_problems(turns: list[dict]) -> list[str]:

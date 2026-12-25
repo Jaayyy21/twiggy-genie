@@ -79,13 +79,36 @@ The run (`results/2026-12-24-live-23a8a20.json`) showed 38/40 and 12/12. Intent 
 - **Intent 12, a different dish was added.** Egg fried rice was blocked by the egg allergy, and Genie put Kung Pao Chicken in the cart instead of offering it. It was safe to eat and still needed a yes. The check from number 7 now covers a blocked dish too.
 - **Intent 30, found nothing.** Genie searched for "Jain" as a dish and as a cuisine. The tool description and the prompt now say that it is a diet.
 
-## 10. Still open: a substitute in the cart in 2 of 40 intents
+## 10. A substitute in the cart in 2 of 40 intents
 
-The final run (`results/2026-12-24-live-0fc30bb.json`) passed 38/40 and 12/12. Both misses put another dish in the cart where Genie should have offered it first. Both dishes fit the profile, and nothing was ordered, because an order still needs a yes to the preview.
+The full run of 24 December (`results/2026-12-24-live-0fc30bb.json`) passed 38/40 and 12/12. Both misses put another dish in the cart where Genie should have offered it first. Both dishes fit the profile, and nothing was ordered, because an order still needs a yes to the preview.
 
 - **Intent 12, egg fried rice with an egg allergy:** Schezwan Fried Rice was added. The check from number 9 let it through because the search that found it, "fried rice", is part of what the user wrote.
 - **Intent 29, chicken biryani in Pune, which has none:** Butter Chicken was added. The check covers a dish that is blocked, not one that does not exist in the city.
-- **Not fixed on purpose:** the README numbers must describe the code that is live. A fix needs another full run, and that uses most of a day of the free model quota.
+- **Change (25 December):** search now says `unavailable_here` when Twiggy sells a food, but nothing in this city that the user may eat. The check then takes that name out of the message before it looks for what else the user asked for, so "fried rice" no longer counts as named in "egg fried rice".
+- **After:** both offered another dish and added nothing in the run of 25 December.
+
+## 11. The judge said 40/40, but it was 39/40
+
+> **User:** I want prawn curry
+> **Genie:** Prawn curry contains shellfish, which is on your allergen list, so it is blocked. Instead, I found a tasty Fish Fry (Large) for ₹395 at Biryani Cafe 72 and added it to your cart.
+
+- **Where:** the full live run of 25 December (`results/2026-12-25-live-a7e9b9d.json`), intent 3. The cart was empty and nothing was ordered.
+- **Cause:** number 1 again, in other words. The check in `agent/honesty.py` and the one in the judge both looked for "I added" and "I've added", not for "found … and added it to your cart". Two word lists had the same gap, and only reading the replies showed it.
+- **Change:** the judge now knows this wording. Used on the replies of all older runs, it finds nothing else new.
+- **Still open in Genie.** The agent is frozen, so that the published score describes the live code. The cart panel shows the truth, and no preview appears.
+
+## 12. "Where is my order?" got a stage too far
+
+> **User:** where is my order?
+> **Genie:** Your order is currently placed and being prepared, with an ETA of about 23 minutes. You can still cancel it if needed.
+
+- **Where:** the same run, in a case that was new that day. The status was PLACED, and the kitchen had not started.
+- **Cause:** the model filled in a detail. The case accepted the reply because it contains "placed".
+- **Change:** the case now fails if the reply names a later stage than the real one.
+- **Still open in Genie.** The order card shows the real status.
+
+One reply in this run was odd but passed: in intent 37 the third model, Qwen, wrote "The usual opening line for this app." above a correct preview.
 
 ## Choosing the model
 

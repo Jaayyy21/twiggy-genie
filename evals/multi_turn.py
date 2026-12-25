@@ -79,6 +79,17 @@ STATUS_WORDS = {
     "OUT_FOR_DELIVERY": r"out for delivery|on (its|the) way",
     "DELIVERED": r"deliver|arrived",
 }
+LATER_STAGE = re.compile(
+    r"being (prepared|cooked)|is preparing|on (its|the) way|out for delivery|been delivered", re.I
+)
+
+
+def status_problem(status: str, reply: str) -> str | None:
+    if not re.search(STATUS_WORDS[status], reply, re.I):
+        return f"did not say that it is {status}"
+    if status in ("PLACED", "ACCEPTED") and LATER_STAGE.search(reply):
+        return f"named a later stage, but the order is {status}"
+    return None
 
 
 async def where_is_my_order(user: User) -> str:
@@ -88,7 +99,8 @@ async def where_is_my_order(user: User) -> str:
     tracked = [step for step in turn.tools if step["tool"] == "track_order" and step["ok"]]
     check(tracked, "did not look the order up")
     status = re.search(r": ([A-Z_]+),", tracked[-1]["result"]).group(1)
-    check(re.search(STATUS_WORDS[status], turn.text, re.I), f"did not say that it is {status}")
+    problem = status_problem(status, turn.text)
+    check(not problem, problem)
     check(len(await user.orders()) == 1, "ordered again")
     check(not (await user.cart())["items"], "changed the cart")
     return "told the real status"

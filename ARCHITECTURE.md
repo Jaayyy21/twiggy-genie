@@ -95,7 +95,17 @@ The limit of this design: "vague" is a general word list. A vague message with a
 
 ## Honest replies
 
-In the first evals Genie wrote "I've added a Paneer Biryani" with an empty cart. Later it said an order was cancelled when it was not, and offered a dish that does not exist. `agent/honesty.py` now compares a reply with what the tools really did: added, ordered, cancelled, and every price. A false reply goes back to the model once. If the second one is false too, code replaces it. The check knows common English and Hinglish wordings only, and an invented dish without a price can get through. The preview, the cart panel and the order card never depend on the model's words.
+In the first evals Genie wrote "I've added a Paneer Biryani" with an empty cart. Later it said an order was cancelled when it was not, and offered a dish that does not exist. `agent/honesty.py` now compares a reply with what the tools really did: added, ordered, cancelled, and every price. "Cancelled" is accepted only if `cancel_order` succeeded in that turn: looking the order up is not enough. A false reply goes back to the model once. If the second one is false too, code replaces it, with the real order status if the model had looked it up. The check knows common English and Hinglish wordings only, and an invented dish without a price can get through. The preview, the cart panel and the order card never depend on the model's words.
+
+## Limits said in chat
+
+"No dairy today" is not in the profile, so it needs its own place. Every service that accepts `extra_allergens` or a stricter diet first calls `tighten` (`backend/app/services/limits.py`), which saves them on the active cart. Every later check reads the profile plus the cart, so a model that forgets the allergy cannot add the dish. This is why `search_restaurants` and `get_menu` are not marked as read-only tools. The limits only grow, and end when the cart is ordered or cleared.
+
+If Genie's model mentions a limit only in a question to the user or in an add that code refuses, no tool has saved it. `respond` then makes one small search with the limit, which saves it.
+
+## Substitutes
+
+If the user names a dish they cannot have, Genie must offer another one and not add it. `unavailable_here` in the search result says that Twiggy sells this food, but nothing in this city that the user may eat. After that, `Toolbox.is_substitute` refuses any dish the user did not name, until their next message. A dish that Twiggy does not know at all, such as sushi, is left to the prompt.
 
 ## Prompt injection
 
@@ -113,7 +123,7 @@ The tests use the eight real injections and 13 new ones, in English, Hindi and H
 - **Fish has no tag in the dataset.** It is found by words in the dish name.
 - **Addresses are not geocoded.** Every user is at the city centre.
 - **The free model quotas are small:** 500 requests a day for each Gemini model and 100 on Groq. One chat turn needs about three. When all are used up, only the chat stops.
-- **Rate limits live in memory** and reset on restart.
+- **Rate limits live in memory** and reset on restart. The ones per IP address trust `X-Forwarded-For`, so a client can avoid them by inventing addresses. The chat limit is per user, so someone who creates many users can use up the daily model quota.
 
 ## Trade-offs
 

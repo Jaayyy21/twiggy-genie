@@ -60,6 +60,8 @@ def table(data: dict) -> str:
         f"| Date and commit | {data['date']}, `{data['commit'][:7]}` |",
         "",
     ]
+    if "note" in data:
+        lines += [data["note"], ""]
     if impossible:
         ids = ", ".join(row["id"] for row in impossible)
         lines += [

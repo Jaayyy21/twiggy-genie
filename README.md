@@ -201,6 +201,7 @@ Backend tests use the separate `twiggy_test` database, which Compose creates.
 - **Limits per IP address can be avoided.** The server trusts the `X-Forwarded-For` header, so a client that invents a new address in it gets a fresh limit for sign-ups and test tokens. Password guessing is still limited per account.
 - **Anyone can use up the daily chat quota.** The chat limit is per user, and creating users is free. When the models' free quota is gone, only the chat stops. The website and the MCP tools keep working.
 - **The checks on Genie's wording can miss things.** They know common English and Hinglish phrases. In the last eval run Genie once said it had added a dish when it had not, and once named an order stage too early. The cart, preview and order cards always show real data.
+- **A request worded as a question may stop at a suggestion.** Asked "what's the highest protein under 400?", Genie sometimes suggests a dish without adding it to the cart or asking whether to. I found this in manual testing on 27 Dec. The dataset also has no nutrition data, so anything Genie says about protein is the model's general knowledge.
 
 More in [ARCHITECTURE.md](ARCHITECTURE.md#known-limits).
 

@@ -6,11 +6,13 @@ import { getChatId, setChatId, useDemo } from "../lib/token";
 import type { Cart, ChatEvent, Order, Preview, SavedMessage, ToolStep } from "../lib/types";
 import { CartPanel } from "../ui/cart-panel";
 import { SampleUserNote } from "../ui/demo-button";
-import { SendIcon, Sprig } from "../ui/icons";
+import { SendIcon, Sprig, StopIcon } from "../ui/icons";
 import { OrderCard } from "../ui/order-card";
 import { PreviewCard } from "../ui/preview-card";
 import { ToolTrace } from "../ui/tool-trace";
-import { MicButton, speak } from "../ui/voice";
+import { MicButton, spokenVersion, useMic, useReader } from "../ui/voice";
+
+const MAX_LENGTH = 1000; // the API takes no longer message
 
 type Message = {
   role: "user" | "assistant";
@@ -45,6 +47,12 @@ export function Chat() {
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const dictated = useRef(false); // some of the draft was spoken
+  const reader = useReader();
+  const mic = useMic((text) => {
+    dictated.current = true;
+    setDraft(text.slice(0, MAX_LENGTH));
+  });
 
   // Pick up where the user left off.
   useEffect(() => {
@@ -63,6 +71,11 @@ export function Chat() {
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]); // the Confirm button appears when busy ends
+
+  // Keep the newest spoken words in view when the message box is full.
+  useEffect(() => {
+    if (mic.listening) input.current?.scrollTo({ top: input.current.scrollHeight });
+  }, [draft, mic.listening]);
 
   /** Change the assistant message that is being written, which is always the last one. */
   function editLast(change: (message: Message) => Message) {
@@ -92,6 +105,11 @@ export function Chat() {
 
   async function send(text: string, { confirmId, spoken }: { confirmId?: string; spoken?: boolean } = {}) {
     if (busy || !text.trim()) return;
+    mic.drop();
+    reader.stop();
+    dictated.current = false;
+    let address = cart?.delivery_address;
+    let preview: Preview | undefined;
     setBusy(true);
     setProblem("");
     setDraft("");
@@ -104,10 +122,14 @@ export function Chat() {
       const body = { message: text, session_id: getChatId(), confirm_id: confirmId };
       for await (const event of events<ChatEvent>("/api/chat", { body })) {
         handle(event);
-        if (spoken && event.type === "done") speak(event.text); // spoken to, so speak back
+        if (event.type === "cart") address = event.cart?.delivery_address ?? address;
+        if (event.type === "preview") preview = event.preview;
+        // Spoken to, so speak back.
+        if (spoken && event.type === "done") reader.read(spokenVersion(event.text, preview, address));
       }
     } catch (error) {
       editLast((message) => ({ ...message, text: errorText(error), failed: true }));
+      if (spoken) reader.read(errorText(error));
     }
     setBusy(false);
     input.current?.focus();
@@ -123,6 +145,7 @@ export function Chat() {
   }
 
   function newChat() {
+    reader.stop();
     setChatId(null);
     setMessages([]);
   }
@@ -204,9 +227,23 @@ export function Chat() {
           className="sticky bottom-0 bg-leaf-50 pt-2 pb-4"
           onSubmit={(event) => {
             event.preventDefault();
-            send(draft);
+            send(draft, { spoken: dictated.current });
           }}
         >
+          {reader.reading && (
+            <button type="button" className="button-quiet mb-2 flex items-center gap-2" onClick={reader.stop}>
+              <StopIcon />
+              Stop reading
+            </button>
+          )}
+          {mic.problem && (
+            <p role="alert" className="mb-2 rounded-lg border border-chilli bg-white px-3 py-2 text-chilli">
+              {mic.problem}
+            </p>
+          )}
+          <p role="status" className={mic.listening ? "mb-1 px-3 text-sm" : "sr-only"}>
+            {mic.listening && "Listening… Tap the mic to stop."}
+          </p>
           <div className="flex items-end gap-1 rounded-(--radius-leaf) border border-leaf-600 bg-white p-1.5 focus-within:ring-2 focus-within:ring-leaf-600">
             <textarea
               ref={input}
@@ -214,17 +251,29 @@ export function Chat() {
               placeholder="Tell Genie what you want"
               className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none px-3 py-2.5 outline-none placeholder:text-leaf-700"
               rows={1}
-              maxLength={1000}
+              maxLength={MAX_LENGTH}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                const text = event.target.value;
+                if (!text) dictated.current = false;
+                mic.edited(text);
+                setDraft(text);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
-                  send(draft);
+                  send(draft, { spoken: dictated.current });
                 }
               }}
             />
-            <MicButton disabled={busy} onText={(text) => send(text, { spoken: true })} />
+            <MicButton
+              listening={mic.listening}
+              disabled={busy}
+              onClick={() => {
+                reader.stop();
+                mic.toggle(draft);
+              }}
+            />
             <button
               aria-label="Send"
               className="button-icon bg-leaf-700 text-white hover:bg-leaf-900"

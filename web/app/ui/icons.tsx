@@ -34,6 +34,12 @@ export const MicIcon = () => (
   </svg>
 );
 
+export const StopIcon = () => (
+  <svg {...line}>
+    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+  </svg>
+);
+
 export const ChevronIcon = ({ open }: { open: boolean }) => (
   <svg {...line} className={`size-5 transition-transform ${open ? "rotate-180" : ""}`}>
     <path d="m6 9 6 6 6-6" />

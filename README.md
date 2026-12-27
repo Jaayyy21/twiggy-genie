@@ -27,7 +27,7 @@ The database sleeps when unused, so the first request after a quiet period can t
 | G2 Preference memory | Done | "My usual": the most ordered dishes, checked against today's profile |
 | G3 Live order tracking | Done | Pushed into the chat with SSE |
 | Bonus: Hinglish | Done | Two eval cases |
-| Bonus: voice | Partial | Speaking and listening are built with the browser's own speech functions, but not yet tested with a real microphone |
+| Bonus: voice | Done | Tested by me with a real microphone in Chrome. The fixes made after that test (words appear live, nothing is sent until you press Send, short spoken replies with a stop button) are tested with a fake speech API |
 | Bonus: suggestions | Partial | By time of day. Not by weather |
 | Bonus: group orders | Not done | |
 

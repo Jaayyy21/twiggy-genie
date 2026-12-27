@@ -24,16 +24,15 @@ for (const width of [320, 375, 768, 1280])
     }
   });
 
-test("the button is ready again after the logo and the back button", async (t) => {
+test("the button is ready again after the back button and Exit demo", async (t) => {
   const page = await openHome(t);
-  await startDemo(page);
-  await page.getByRole("link", { name: "Twiggy Genie" }).click();
-  await page.waitForURL(`${SITE}/`);
-  assert.ok(await demoButton(page).isEnabled());
   await startDemo(page);
   await page.goBack();
   await page.waitForURL(`${SITE}/`);
+  await button(page, "Exit demo").click();
+  await demoButton(page).waitFor();
   assert.ok(await demoButton(page).isEnabled());
+  await startDemo(page);
 });
 
 test("a new demo does not show the chat of the one before", async (t) => {
@@ -42,7 +41,7 @@ test("a new demo does not show the chat of the one before", async (t) => {
   await page.getByLabel("Message").fill("hi");
   await page.getByLabel("Message").press("Enter");
   await page.getByText("Hello from Genie").waitFor();
-  await page.getByRole("link", { name: "Twiggy Genie" }).click();
+  await button(page, "Exit demo").click();
   await startDemo(page);
   await page.getByText("What do you feel like eating?").waitFor();
   assert.equal(await page.getByText("Hello from Genie").count(), 0);

@@ -198,7 +198,7 @@ const stops = {
     await chat.box.press("Enter");
   },
   "New chat": (chat) => button(chat.page, "New chat").click(),
-  "another page": (chat) => chat.page.getByRole("link", { name: "Twiggy Genie" }).click(),
+  "another page": (chat) => chat.page.getByRole("link", { name: "Profile", exact: true }).click(),
   "closing the page": (chat) => chat.page.evaluate(() => window.dispatchEvent(new Event("pagehide"))),
 };
 for (const [name, act] of Object.entries(stops))
@@ -218,8 +218,8 @@ test("a reply that comes after the user left is not read", async (t) => {
   await chat.hear("masala dosa");
   await chat.box.press("Enter");
   await chat.page.getByText("Looking…").waitFor();
-  await chat.page.getByRole("link", { name: "Twiggy Genie" }).click();
-  await chat.page.getByRole("button", { name: "Try the demo" }).waitFor();
+  await chat.page.getByRole("link", { name: "Profile", exact: true }).click();
+  await chat.page.getByRole("heading", { name: "Your profile" }).waitFor();
   answer(PREVIEW);
   await chat.page.waitForTimeout(500);
   assert.deepEqual(await chat.said(), []);

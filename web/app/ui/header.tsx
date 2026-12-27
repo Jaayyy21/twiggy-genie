@@ -35,7 +35,7 @@ export function Header() {
   return (
     <header className="on-dark bg-leaf-900 text-white">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center px-4 sm:gap-x-2">
-        <Link href="/" className={`flex h-15 items-center gap-2 font-display text-2xl ${token && demo ? "max-sm:text-xl max-[359px]:[&>svg]:hidden" : ""}`}>
+        <Link href={token ? "/chat" : "/"} className={`flex h-15 items-center gap-2 font-display text-2xl ${token && demo ? "max-sm:text-xl max-[359px]:[&>svg]:hidden" : ""}`}>
           <Sprig />
           Twiggy Genie
         </Link>

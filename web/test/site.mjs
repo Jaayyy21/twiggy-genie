@@ -60,7 +60,7 @@ export async function openHome(
       });
     const path = new URL(request.url()).pathname;
     if (path === "/api/eval/token") return answerDemo ? answerDemo(route, newUser, reply) : newUser(route);
-    if (path === "/api/auth/login") return newUser(route);
+    if (path === "/api/auth/login" || path === "/api/auth/signup") return newUser(route);
     if (path === "/api/auth/logout") return reply(route, 200, {});
     if (path === "/api/cart") return reply(route, 200, cart);
     if (path === "/api/chat") {

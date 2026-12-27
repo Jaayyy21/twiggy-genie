@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { DemoButton } from "./ui/demo-button";
+import { HomeButtons } from "./ui/home-buttons";
 
 export default function Home() {
   return (
@@ -12,15 +11,7 @@ export default function Home() {
           Genie finds a dish that fits your diet, allergies and budget, shows you the bill, and
           orders only after you say yes.
         </p>
-        <div className="flex flex-wrap items-start gap-3">
-          <DemoButton />
-          <Link href="/signup" className="button-quiet inline-flex min-h-12 items-center px-5 text-lg">
-            Create an account
-          </Link>
-        </div>
-        <p className="text-sm text-leaf-700">
-          No sign-up needed. No real food is delivered.
-        </p>
+        <HomeButtons />
       </div>
       <figure className="banana-leaf space-y-4 px-5 pt-14 pb-16 sm:px-8" aria-label="An example chat">
         <p className="ml-auto w-fit max-w-[85%] rounded-(--radius-leaf) bg-leaf-900 px-4 py-2 text-white">
